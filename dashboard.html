@@ -3373,6 +3373,25 @@
       text-decoration: underline;
       text-underline-offset: 2px;
     }
+    .notice-bar-inner.notice-sub {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .notice-sub-text { flex: 1; min-width: 180px; }
+    .notice-sub-actions {
+      display: inline-flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .notice-sub-actions .btn {
+      padding: 4px 10px;
+      font-size: .72rem;
+      line-height: 1.2;
+    }
 
     .sub-list { display: flex; flex-direction: column; gap: 8px; }
     .sub-item {
@@ -3557,7 +3576,7 @@
     <header>
       <div>
         <div class="logo">n<span>ARK</span></div>
-        <div class="logo-sub">Business Dashboard · v216</div>
+        <div class="logo-sub">Business Dashboard · v218</div>
         <div class="header-page-links">
           <a class="btn" href="list.html">リスト管理</a>
           <a class="btn" href="funnel.html">営業ファネル</a>
@@ -8094,8 +8113,8 @@ ${MAIL_FOOTER}`,
           if (isSubCancelled(sub) || !sub.renewalDate) return false;
           if (sub.endDate && sub.renewalDate > sub.endDate) return false;
           const days = daysUntil(sub.renewalDate);
-          // 次回更新の1週間前から、更新日を過ぎても次回更新日を直すまで出し続ける
-          return days !== null && days <= 7;
+          // 次回更新の1週間前〜当日のみ（超過＝継続中なので上部通知には出さない）
+          return days !== null && days >= 0 && days <= 7;
         })
         .sort((a, b) => String(a.renewalDate).localeCompare(String(b.renewalDate)));
     }
@@ -8111,6 +8130,28 @@ ${MAIL_FOOTER}`,
       if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     window.scrollToSubscriptions = scrollToSubscriptions;
+
+    function addCycleToDateStr(dateStr, cycle) {
+      const base = dateStr || todayStr();
+      const d = new Date(base + 'T00:00:00');
+      if (Number.isNaN(d.getTime())) return todayStr();
+      if (cycle === 'annual') d.setFullYear(d.getFullYear() + 1);
+      else d.setMonth(d.getMonth() + 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function advanceSubRenewal(id) {
+      const sub = (state.subscriptions || []).find(s => s.id === id);
+      if (!sub) return;
+      const prev = sub.renewalDate || todayStr();
+      const next = addCycleToDateStr(prev, sub.cycle || 'monthly');
+      const cycleLabel = sub.cycle === 'annual' ? '1年後' : '1ヶ月後';
+      if (!confirm(`「${sub.name}」を更新済みにしますか？\n次回更新日を ${formatDateJa(prev) || prev} → ${formatDateJa(next) || next}（${cycleLabel}）に進めます。`)) return;
+      sub.renewalDate = next;
+      saveState();
+      toast(`「${sub.name}」の次回更新を ${formatDateJa(next) || next} に更新しました`);
+    }
+    window.advanceSubRenewal = advanceSubRenewal;
 
     function renderNotices() {
       const el = document.getElementById('noticeBar');
@@ -8177,13 +8218,17 @@ ${MAIL_FOOTER}`,
         }),
         ...subRenewals.map(sub => {
           const days = daysUntil(sub.renewalDate);
-          const when = days === null
-            ? ''
-            : (days < 0
-              ? `（${Math.abs(days)}日超過）`
-              : (days === 0 ? '（本日）' : `（あと${days}日）`));
+          const when = days === 0 ? '（本日）' : `（あと${days}日）`;
           const amount = Number(sub.amount) || 0;
-          return `<div class="notice-bar-inner">🔁 <strong class="notice-jump" onclick="scrollToSubscriptions()">${esc(sub.name)}</strong> — サブスク更新の確認です（次回更新 ${esc(formatDateJa(sub.renewalDate) || sub.renewalDate)}${when}${amount ? '・' + formatYen(amount) : ''}）</div>`;
+          const sid = esc(sub.id);
+          return `<div class="notice-bar-inner notice-sub">
+            <div class="notice-sub-text">🔁 <strong>${esc(sub.name)}</strong> — サブスク更新の確認です（次回更新 ${esc(formatDateJa(sub.renewalDate) || sub.renewalDate)}${when}${amount ? '・' + formatYen(amount) : ''}）</div>
+            <div class="notice-sub-actions">
+              <button type="button" class="btn btn-primary" onclick="advanceSubRenewal('${sid}')">更新した</button>
+              <button type="button" class="btn" onclick="openSubModal('${sid}')">編集</button>
+              <button type="button" class="btn btn-ghost btn-danger" onclick="deleteSub('${sid}')">削除</button>
+            </div>
+          </div>`;
         }),
         ...adOpsClosing.map(p =>
           `<div class="notice-bar-inner">📅 <strong>${esc(p.client || p.name)}</strong> — 広告運用の締日です（${esc(formatDateJa(getAdOpsClosingDate(p)))}）→ 請求列へ移動（請求日 ${esc(formatDateJa(getAdOpsInvoiceDate(p)))}）</div>`
@@ -12881,11 +12926,17 @@ ${MAIL_FOOTER}`,
     window.uncancelSub = uncancelSub;
 
     function deleteSub(id) {
-      if (!confirm('このサブスクを削除しますか？')) return;
+      const sub = (state.subscriptions || []).find(s => s.id === id);
+      const label = sub ? `「${sub.name}」` : 'このサブスク';
+      if (!confirm(`${label}を削除しますか？`)) return;
       state.subscriptions = state.subscriptions.filter(s => s.id !== id);
       saveState();
-      toast('サブスクを削除しました');
+      toast(`${label}を削除しました`);
     }
+    window.deleteSub = deleteSub;
+    window.openSubModal = openSubModal;
+    window.closeSubModal = closeSubModal;
+    window.saveSub = saveSub;
 
     /* ── Ad Expenses ── */
     function openAdModal(id) {
