@@ -2861,6 +2861,23 @@
     }
     .mg-funnel-add input[type="date"] { width: auto; }
     .mg-funnel-add input[type="number"] { width: 72px; }
+    .mg-columns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+    .mg-col {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      min-width: 0;
+    }
+    .mg-col .mg-section-title { margin-top: 0; }
+    .mg-col .mg-funnel-block:last-child { margin-bottom: 0; }
+    @media (max-width: 820px) {
+      .mg-columns { grid-template-columns: 1fr; }
+    }
     .compass-block-title {
       font-size: .78rem;
       font-weight: 800;
@@ -3540,7 +3557,7 @@
     <header>
       <div>
         <div class="logo">n<span>ARK</span></div>
-        <div class="logo-sub">Business Dashboard · v215</div>
+        <div class="logo-sub">Business Dashboard · v216</div>
         <div class="header-page-links">
           <a class="btn" href="list.html">リスト管理</a>
           <a class="btn" href="funnel.html">営業ファネル</a>
@@ -8071,12 +8088,37 @@ ${MAIL_FOOTER}`,
     }
     window.toggleMorningStart = toggleMorningStart;
 
+    function getDueSubscriptionRenewals() {
+      return (state.subscriptions || [])
+        .filter(sub => {
+          if (isSubCancelled(sub) || !sub.renewalDate) return false;
+          if (sub.endDate && sub.renewalDate > sub.endDate) return false;
+          const days = daysUntil(sub.renewalDate);
+          // 次回更新の1週間前から、更新日を過ぎても次回更新日を直すまで出し続ける
+          return days !== null && days <= 7;
+        })
+        .sort((a, b) => String(a.renewalDate).localeCompare(String(b.renewalDate)));
+    }
+
+    function scrollToSubscriptions() {
+      const header = document.querySelector('.collapsible-header[onclick="toggleSubs()"]')
+        || document.getElementById('subSummary');
+      if (!subsExpanded) {
+        subsExpanded = true;
+        renderSubscriptions();
+      }
+      const target = document.getElementById('subCollapse') || header;
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    window.scrollToSubscriptions = scrollToSubscriptions;
+
     function renderNotices() {
       const el = document.getElementById('noticeBar');
       if (!el) return;
       const due = getDueAfterFollowContacts();
       const paymentDue = getDuePaymentConfirmProjects();
       const adOpsClosing = getDueAdOpsClosingProjects();
+      const subRenewals = getDueSubscriptionRenewals();
       const today = todayStr();
       const editorDrafts = state.projects.filter(p =>
         isEditorOutsourceEnabled(p) &&
@@ -8116,7 +8158,7 @@ ${MAIL_FOOTER}`,
       const fbNotice = fbPostDay
         ? `<div class="notice-bar-inner">📘 <strong>Facebook投稿</strong> — 毎月3日の投稿ルーティン（本日）</div>`
         : '';
-      if (due.length === 0 && paymentDue.length === 0 && adOpsClosing.length === 0 && editorDrafts.length === 0 && projectDeadlines.length === 0 && hddPending.length === 0 && !invoiceDay && !reviewDay && !fbPostDay) {
+      if (due.length === 0 && paymentDue.length === 0 && adOpsClosing.length === 0 && editorDrafts.length === 0 && projectDeadlines.length === 0 && hddPending.length === 0 && subRenewals.length === 0 && !invoiceDay && !reviewDay && !fbPostDay) {
         el.style.display = 'none';
         el.innerHTML = '';
         return;
@@ -8132,6 +8174,16 @@ ${MAIL_FOOTER}`,
           const dueDate = getPaymentDueDate(p.invoiceDate);
           const overdue = dueDate && dueDate < today;
           return `<div class="notice-bar-inner">💰 <strong>${esc(p.client || p.name)}</strong> — 振込確認の日です（期限 ${esc(formatDateJa(dueDate))}・請求日 ${esc(formatDateJa(p.invoiceDate))}${overdue ? '・未入金' : ''}）</div>`;
+        }),
+        ...subRenewals.map(sub => {
+          const days = daysUntil(sub.renewalDate);
+          const when = days === null
+            ? ''
+            : (days < 0
+              ? `（${Math.abs(days)}日超過）`
+              : (days === 0 ? '（本日）' : `（あと${days}日）`));
+          const amount = Number(sub.amount) || 0;
+          return `<div class="notice-bar-inner">🔁 <strong class="notice-jump" onclick="scrollToSubscriptions()">${esc(sub.name)}</strong> — サブスク更新の確認です（次回更新 ${esc(formatDateJa(sub.renewalDate) || sub.renewalDate)}${when}${amount ? '・' + formatYen(amount) : ''}）</div>`;
         }),
         ...adOpsClosing.map(p =>
           `<div class="notice-bar-inner">📅 <strong>${esc(p.client || p.name)}</strong> — 広告運用の締日です（${esc(formatDateJa(getAdOpsClosingDate(p)))}）→ 請求列へ移動（請求日 ${esc(formatDateJa(getAdOpsInvoiceDate(p)))}）</div>`
@@ -8434,16 +8486,22 @@ ${MAIL_FOOTER}`,
               <button type="button" class="btn btn-ghost" onclick="shiftMonthlyGoalsMonth(1)">翌月 ›</button>
               <button type="button" class="btn btn-ghost" onclick="shiftMonthlyGoalsMonth(0)">今月</button>
             </div>
-            <div class="mg-section-title">受注・制作（チェック＋売上）</div>
-            ${deliveryHtml}
-            <div class="mg-add-row">
-              <input type="text" id="mgAddLabel" placeholder="追加項目（例: 編集のみ）">
-              <input type="number" id="mgAddTarget" min="1" max="20" value="1" title="チェック数">
-              <button type="button" class="btn" onclick="addMonthlyDeliveryItem('${monthKey}')">＋追加</button>
+            <div class="mg-columns">
+              <div class="mg-col">
+                <div class="mg-section-title">受注・制作（チェック＋売上）</div>
+                ${deliveryHtml}
+                <div class="mg-add-row">
+                  <input type="text" id="mgAddLabel" placeholder="追加項目（例: 編集のみ）">
+                  <input type="number" id="mgAddTarget" min="1" max="20" value="1" title="チェック数">
+                  <button type="button" class="btn" onclick="addMonthlyDeliveryItem('${monthKey}')">＋追加</button>
+                </div>
+                ${salesHtml}
+              </div>
+              <div class="mg-col">
+                <div class="mg-section-title">アプローチ（日付と社数を記録）</div>
+                ${funnelHtml}
+              </div>
             </div>
-            ${salesHtml}
-            <div class="mg-section-title">アプローチ（日付と社数を記録）</div>
-            ${funnelHtml}
           </div>
         </div>
       `;
