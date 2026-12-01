@@ -3576,7 +3576,7 @@
     <header>
       <div>
         <div class="logo">n<span>ARK</span></div>
-        <div class="logo-sub">Business Dashboard · v218</div>
+        <div class="logo-sub">Business Dashboard · v219</div>
         <div class="header-page-links">
           <a class="btn" href="list.html">リスト管理</a>
           <a class="btn" href="funnel.html">営業ファネル</a>
@@ -8113,8 +8113,8 @@ ${MAIL_FOOTER}`,
           if (isSubCancelled(sub) || !sub.renewalDate) return false;
           if (sub.endDate && sub.renewalDate > sub.endDate) return false;
           const days = daysUntil(sub.renewalDate);
-          // 次回更新の1週間前〜当日のみ（超過＝継続中なので上部通知には出さない）
-          return days !== null && days >= 0 && days <= 7;
+          // 次回更新の1週間前〜当日、および超過分も上部通知に出す
+          return days !== null && days <= 7;
         })
         .sort((a, b) => String(a.renewalDate).localeCompare(String(b.renewalDate)));
     }
@@ -8218,7 +8218,11 @@ ${MAIL_FOOTER}`,
         }),
         ...subRenewals.map(sub => {
           const days = daysUntil(sub.renewalDate);
-          const when = days === 0 ? '（本日）' : `（あと${days}日）`;
+          const when = days === null
+            ? ''
+            : (days < 0
+              ? `（${Math.abs(days)}日超過）`
+              : (days === 0 ? '（本日）' : `（あと${days}日）`));
           const amount = Number(sub.amount) || 0;
           const sid = esc(sub.id);
           return `<div class="notice-bar-inner notice-sub">
