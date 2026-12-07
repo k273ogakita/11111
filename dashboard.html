@@ -3576,7 +3576,7 @@
     <header>
       <div>
         <div class="logo">n<span>ARK</span></div>
-        <div class="logo-sub">Business Dashboard · v219</div>
+        <div class="logo-sub">Business Dashboard · v220</div>
         <div class="header-page-links">
           <a class="btn" href="list.html">リスト管理</a>
           <a class="btn" href="funnel.html">営業ファネル</a>
@@ -4333,6 +4333,28 @@
     const AD_OPS_CLOSEOUT_PHASES = ['継続', '契約終了'];
     const EDITOR_OUTSOURCE_GATE = 'editorOutsource';
     const EDITOR_DEADLINE_STEP_IDS = new Set([19, 219]);
+    // 編集者依頼オン時：自分編集の代わりに見るチェック（A全部＋BはAIチェック1つ＋Dの書き出し／通し確認）
+    const EDITOR_RETURN_CHECK_GROUPS = [
+      {
+        label: '編集者戻りチェック',
+        showWhenEditorOutsource: true,
+        steps: [
+          { id: 401, text: '編集者から初稿（または修正稿）を受け取った', tag: '確認' },
+          { id: 402, text: '画コンテ・依頼どおりの構成になっているか', tag: '確認' },
+          { id: 403, text: '尺・比率・用途（院内／Web／縦横など）が合っているか', tag: '確認' },
+          { id: 404, text: '「必ず入れる／入れない」が反映されているか', tag: '確認' },
+          { id: 405, text: 'AIチェック', tag: '確認' },
+        ],
+      },
+      {
+        label: '確認・納品',
+        showWhenEditorOutsource: true,
+        steps: [
+          { id: 406, text: '確認用／納品用の書き出しを受領した（または自分が最終書き出しした）', tag: '納品' },
+          { id: 407, text: '別端末（またはYouTube限定公開）で通し確認した', tag: '納品' },
+        ],
+      },
+    ];
 
     function isAdOpsType(p) {
       return p && p.category === 'client' && p.type === 'ad-ops';
@@ -4340,6 +4362,15 @@
 
     function isEditorOutsourceEnabled(p) {
       return !!(p && p.editorOutsource);
+    }
+
+    function isWorkflowGroupVisible(g, p) {
+      if (!g) return false;
+      if (g.optional && g.gateKey === EDITOR_OUTSOURCE_GATE) return true;
+      const outsourceOn = isEditorOutsourceEnabled(p);
+      if (g.hideWhenEditorOutsource && outsourceOn) return false;
+      if (g.showWhenEditorOutsource && !outsourceOn) return false;
+      return true;
     }
 
     function getNegotiatingPhases() {
@@ -12203,6 +12234,7 @@ ${MAIL_FOOTER}`,
           },
           {
             label: '編集',
+            hideWhenEditorOutsource: true,
             steps: [
               { id: 7, text: 'Canvaで粗編集', tag: '編集' },
               { id: 8, text: 'Premiereで本組み', tag: '編集' },
@@ -12210,6 +12242,7 @@ ${MAIL_FOOTER}`,
           },
           {
             label: '編集・仕上げ',
+            hideWhenEditorOutsource: true,
             steps: [
               { id: 113, text: '素材カット', tag: '編集' },
               { id: 114, text: 'ナレーション挿入', tag: '編集' },
@@ -12226,10 +12259,12 @@ ${MAIL_FOOTER}`,
           },
           {
             label: '確認・納品',
+            hideWhenEditorOutsource: true,
             steps: [
               { id: 10, text: '最終確認・書き出し・納品', tag: '納品' },
             ],
           },
+          ...EDITOR_RETURN_CHECK_GROUPS,
         ],
       },
       brandingRecord: {
@@ -12280,6 +12315,7 @@ ${MAIL_FOOTER}`,
           },
           {
             label: '編集・仕上げ',
+            hideWhenEditorOutsource: true,
             steps: [
               { id: 113, text: '素材カット', tag: '編集' },
               { id: 114, text: 'ナレーション挿入', tag: '編集' },
@@ -12296,6 +12332,7 @@ ${MAIL_FOOTER}`,
               { id: 126, text: 'YOUTUBEにアップして自分で最終確認', tag: '編集' },
             ],
           },
+          ...EDITOR_RETURN_CHECK_GROUPS,
         ],
       },
       shoot: {
@@ -12374,6 +12411,7 @@ ${MAIL_FOOTER}`,
       let total = 0;
 
       wf.groups.forEach(g => {
+        if (!isWorkflowGroupVisible(g, p)) return;
         if (g.optional && g.gateKey === EDITOR_OUTSOURCE_GATE && !isEditorOutsourceEnabled(p)) return;
         const steps = (g.steps || []).filter(s => !isChecklistStepSkipped(skips, s.id));
         const gDone = steps.filter(s => isChecklistStepDone(checklist, s.id)).length;
@@ -12430,6 +12468,7 @@ ${MAIL_FOOTER}`,
         .replace(/企画・台本/g, '企画')
         .replace(/企画・方向性/g, '企画')
         .replace(/編集・仕上げ/g, '仕上げ')
+        .replace(/編集者戻りチェック/g, '戻り確認')
         .replace(/確認・納品/g, '納品')
         .replace(/編集者依頼/g, '外注')
         .replace(/素材処理/g, '素材');
@@ -12613,6 +12652,7 @@ ${MAIL_FOOTER}`,
       const skips = getProjectChecklistSkips(p, wfKey);
       const customSteps = getProjectCustomSteps(p, wfKey);
       const countedSteps = wf.groups.flatMap(g => {
+        if (!isWorkflowGroupVisible(g, p)) return [];
         if (g.optional && g.gateKey === EDITOR_OUTSOURCE_GATE && !isEditorOutsourceEnabled(p)) return [];
         return g.steps;
       }).concat(customSteps).filter(s => !isChecklistStepSkipped(skips, s.id));
@@ -12677,13 +12717,14 @@ ${MAIL_FOOTER}`,
             <input type="checkbox" ${on ? 'checked' : ''}
                    onchange="toggleEditorOutsource('${p.id}', this.checked)">
             <span class="checklist-group-gate-label">${esc(g.label)}</span>
-            <span class="checklist-group-gate-hint">${on ? '外注フローを使用中' : 'チェックで項目を表示（自分で編集するときはオフのまま）'}</span>
+            <span class="checklist-group-gate-hint">${on ? '外注フローを使用中（自分編集項目は戻りチェックに切替）' : 'チェックで項目を表示（自分で編集するときはオフのまま）'}</span>
           </label>
           <div class="checklist-group-steps">
             ${on ? g.steps.map(renderStepItem).join('') : ''}
           </div>
         </div>`;
         }
+        if (!isWorkflowGroupVisible(g, p)) return '';
         return `
         <div class="checklist-group">
           <div class="checklist-group-label">${esc(g.label)}</div>
