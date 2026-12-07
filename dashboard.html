@@ -509,6 +509,34 @@
       color: #6b4fa0;
       background: rgba(155,122,208,.08);
     }
+    .col-leadreactivate .column-header {
+      color: #5a7394;
+    }
+    .card-last-contact {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 6px 0 2px;
+      font-size: .72rem;
+      font-weight: 700;
+      color: #5a7394;
+    }
+    .card-last-contact input[type="date"] {
+      font: inherit;
+      font-size: .75rem;
+      font-weight: 600;
+      padding: 3px 6px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      background: #fff;
+      color: var(--text);
+    }
+    .card-last-contact-next {
+      font-weight: 600;
+      color: var(--muted);
+      font-size: .68rem;
+    }
     .col-afterfollow .column-header {
       background: rgba(155,122,208,.12);
     }
@@ -3630,7 +3658,7 @@
     <header>
       <div>
         <div class="logo">n<span>ARK</span></div>
-        <div class="logo-sub">Business Dashboard · v221</div>
+        <div class="logo-sub">Business Dashboard · v222</div>
         <div class="header-page-links">
           <a class="btn" href="list.html">リスト管理</a>
           <a class="btn" href="funnel.html">営業ファネル</a>
@@ -4048,6 +4076,7 @@
           <option value="doing">進行中</option>
           <option value="billing">請求</option>
           <option value="unpaid">入金未</option>
+          <option value="leadreactivate">リード活性化リスト</option>
           <option value="done">完了</option>
         </select>
       </div>
@@ -4341,24 +4370,27 @@
     const ROOT = '/Users/ogata/Desktop/nARK';
 
     const STATUSES = [
-      { id: 'negotiating', label: '商談中',  colClass: '' },
-      { id: 'todo',        label: '未着手',  colClass: '' },
-      { id: 'doing',       label: '進行中',  colClass: '' },
-      { id: 'billing',     label: '請求',    colClass: '' },
-      { id: 'unpaid',      label: '入金未',  colClass: '' },
-      { id: 'done',        label: '完了',    colClass: 'col-done' },
+      { id: 'negotiating',    label: '商談中',  colClass: '' },
+      { id: 'todo',           label: '未着手',  colClass: '' },
+      { id: 'doing',          label: '進行中',  colClass: '' },
+      { id: 'billing',        label: '請求',    colClass: '' },
+      { id: 'unpaid',         label: '入金未',  colClass: '' },
+      { id: 'leadreactivate', label: 'リード活性化リスト', colClass: 'col-leadreactivate' },
+      { id: 'done',           label: '完了',    colClass: 'col-done' },
     ];
 
     // 表示用の列。afterfollow は案件の実ステータスではなく、
     // 「アフターフォローが必要な案件」を請求／入金未／完了とは別に重複表示する仮想列。
+    // 並び: 請求 → 入金未 → アフターフォロー → リード活性化リスト → 完了
     const BOARD_COLUMNS = [
-      { id: 'negotiating', label: '商談中',        kind: 'status', colClass: '' },
-      { id: 'todo',        label: '未着手',        kind: 'status', colClass: '' },
-      { id: 'doing',       label: '進行中',        kind: 'status', colClass: '' },
-      { id: 'billing',     label: '請求',          kind: 'status', colClass: '' },
-      { id: 'afterfollow', label: 'アフターフォロー', kind: 'afterfollow', colClass: 'col-afterfollow' },
-      { id: 'unpaid',      label: '入金未',        kind: 'status', colClass: '' },
-      { id: 'done',        label: '完了',          kind: 'status', colClass: 'col-done' },
+      { id: 'negotiating',    label: '商談中',            kind: 'status', colClass: '' },
+      { id: 'todo',           label: '未着手',            kind: 'status', colClass: '' },
+      { id: 'doing',          label: '進行中',            kind: 'status', colClass: '' },
+      { id: 'billing',        label: '請求',              kind: 'status', colClass: '' },
+      { id: 'unpaid',         label: '入金未',            kind: 'status', colClass: '' },
+      { id: 'afterfollow',    label: 'アフターフォロー',  kind: 'afterfollow', colClass: 'col-afterfollow' },
+      { id: 'leadreactivate', label: 'リード活性化リスト', kind: 'status', colClass: 'col-leadreactivate' },
+      { id: 'done',           label: '完了',              kind: 'status', colClass: 'col-done' },
     ];
 
     // 問い合わせ後: 挨拶メール → 電話・アポ → 再フォロー1〜3 → ヒアリング以降
@@ -6037,6 +6069,7 @@ ${MAIL_FOOTER}`,
         if (p.editorRequestDate === undefined) p.editorRequestDate = '';
         if (p.editorName === undefined) p.editorName = '';
         if (p.editorContact === undefined) p.editorContact = '';
+        if (p.lastContactDate === undefined) p.lastContactDate = '';
         if (p.type === 'funnel-build' || p.category === 'funnel' || p.type === 'funnel') {
           p.category = 'funnel';
           p.type = 'funnel';
@@ -8267,6 +8300,7 @@ ${MAIL_FOOTER}`,
       const paymentDue = getDuePaymentConfirmProjects();
       const adOpsClosing = getDueAdOpsClosingProjects();
       const subRenewals = getDueSubscriptionRenewals();
+      const leadNotices = getDueLeadReactivateNotices();
       const today = todayStr();
       const editorDrafts = state.projects.filter(p =>
         isEditorOutsourceEnabled(p) &&
@@ -8306,7 +8340,7 @@ ${MAIL_FOOTER}`,
       const fbNotice = fbPostDay
         ? `<div class="notice-bar-inner">📘 <strong>Facebook投稿</strong> — 毎月3日の投稿ルーティン（本日）</div>`
         : '';
-      if (due.length === 0 && paymentDue.length === 0 && adOpsClosing.length === 0 && editorDrafts.length === 0 && projectDeadlines.length === 0 && hddPending.length === 0 && subRenewals.length === 0 && !invoiceDay && !reviewDay && !fbPostDay) {
+      if (due.length === 0 && paymentDue.length === 0 && adOpsClosing.length === 0 && editorDrafts.length === 0 && projectDeadlines.length === 0 && hddPending.length === 0 && subRenewals.length === 0 && leadNotices.length === 0 && !invoiceDay && !reviewDay && !fbPostDay) {
         el.style.display = 'none';
         el.innerHTML = '';
         return;
@@ -8322,6 +8356,25 @@ ${MAIL_FOOTER}`,
           const dueDate = getPaymentDueDate(p.invoiceDate);
           const overdue = dueDate && dueDate < today;
           return `<div class="notice-bar-inner">💰 <strong>${esc(p.client || p.name)}</strong> — 振込確認の日です（期限 ${esc(formatDateJa(dueDate))}・請求日 ${esc(formatDateJa(p.invoiceDate))}${overdue ? '・未入金' : ''}）</div>`;
+        }),
+        ...leadNotices.map(p => {
+          const last = p.lastContactDate || '';
+          const dueDate = last ? addMonthsToDate(last, 1) : '';
+          const days = dueDate ? daysUntil(dueDate) : null;
+          const when = days === null
+            ? ''
+            : (days < 0
+              ? `（${Math.abs(days)}日超過）`
+              : (days === 0 ? '（本日）' : `（あと${days}日）`));
+          const sid = esc(p.id);
+          const where = p.status === 'leadreactivate' ? 'リード活性化' : '商談中';
+          return `<div class="notice-bar-inner notice-sub">
+            <div class="notice-sub-text">📞 <strong>${esc(p.client || p.name)}</strong> — リード活性化の連絡タイミングです（前回連絡 ${esc(formatDateJa(last) || last)}${when}・${where}）</div>
+            <div class="notice-sub-actions">
+              <button type="button" class="btn btn-primary" onclick="markLeadContacted('${sid}')">連絡した</button>
+              <button type="button" class="btn btn-ghost btn-danger" onclick="deleteLeadFromNotice('${sid}')">削除</button>
+            </div>
+          </div>`;
         }),
         ...subRenewals.map(sub => {
           const days = daysUntil(sub.renewalDate);
@@ -9934,7 +9987,9 @@ ${MAIL_FOOTER}`,
               <span class="column-count">${cards.length}</span>
             </div>
             <div class="column-body${cards.length === 0 && emptyMsg ? ' empty' : ''}">
-              ${cards.map(p => renderCard(p)).join('')}
+              ${cards.length === 0 && s.id === 'leadreactivate'
+                ? '<div class="column-empty-hint">しばらく連絡しない見込み客は、商談中から「リード活性化リストへ」で移せます</div>'
+                : cards.map(p => renderCard(p)).join('')}
             </div>
           </div>
         `;
@@ -10097,12 +10152,36 @@ ${MAIL_FOOTER}`,
       `;
     }
 
+    function renderLastContactField(p) {
+      const last = p.lastContactDate || '';
+      const next = last ? addMonthsToDate(last, 1) : '';
+      const nextNote = next
+        ? `<span class="card-last-contact-next">次回目安 ${esc(formatDateJa(next) || next)}</span>`
+        : '<span class="card-last-contact-next">未入力（1ヶ月後に上部へ出ます）</span>';
+      return `<div class="card-last-contact" onclick="event.stopPropagation()">
+        <span>最終連絡日</span>
+        <input type="date" value="${esc(last)}"
+               onchange="setLastContactDate('${p.id}', this.value)"
+               onmousedown="stopCardDrag(event)" ontouchstart="stopCardDrag(event)">
+        ${nextNote}
+      </div>`;
+    }
+
     function renderPhaseButtons(p) {
       if (p.status === 'negotiating') {
-        return `<div class="phase-btns">${NEGOTIATING_PHASES.map(ph => `
+        return `${renderLastContactField(p)}
+        <div class="phase-btns">${NEGOTIATING_PHASES.map(ph => `
           <button class="phase-btn${p.phase === ph ? ' active' : ''}"
                   onclick="event.stopPropagation();setNegotiatingPhase('${p.id}','${ph}')">${ph}</button>
         `).join('')}
+          <button class="phase-btn advance" onclick="event.stopPropagation();moveToTodo('${p.id}')">未着手へ →</button>
+          <button class="phase-btn advance" onclick="event.stopPropagation();moveToLeadReactivate('${p.id}')">リード活性化リストへ →</button>
+        </div>`;
+      }
+      if (p.status === 'leadreactivate') {
+        return `${renderLastContactField(p)}
+        <div class="phase-btns">
+          <button class="phase-btn advance" onclick="event.stopPropagation();moveToNegotiating('${p.id}')">商談中へ →</button>
           <button class="phase-btn advance" onclick="event.stopPropagation();moveToTodo('${p.id}')">未着手へ →</button>
         </div>`;
       }
@@ -10310,6 +10389,85 @@ ${MAIL_FOOTER}`,
       toast(`「${p.name}」→ 未着手`);
     }
     window.moveToTodo = moveToTodo;
+
+    function moveToLeadReactivate(id) {
+      const p = state.projects.find(x => x.id === id);
+      if (!p) return;
+      p.status = 'leadreactivate';
+      p.phase = '';
+      p.prepayPhase = '';
+      if (!p.lastContactDate) p.lastContactDate = todayStr();
+      if (p.category === 'sns') p.snsStatus = 'draft';
+      saveState();
+      toast(`「${p.name}」→ リード活性化リスト`);
+    }
+    window.moveToLeadReactivate = moveToLeadReactivate;
+
+    function moveToNegotiating(id) {
+      const p = state.projects.find(x => x.id === id);
+      if (!p) return;
+      p.status = 'negotiating';
+      p.phase = getDefaultNegotiatingPhase();
+      p.prepayPhase = '';
+      if (p.category === 'sns') p.snsStatus = 'draft';
+      saveState();
+      toast(`「${p.name}」→ 商談中`);
+    }
+    window.moveToNegotiating = moveToNegotiating;
+
+    function setLastContactDate(id, dateVal) {
+      const p = state.projects.find(x => x.id === id);
+      if (!p) return;
+      const next = String(dateVal || '').trim();
+      if ((p.lastContactDate || '') === next) return;
+      p.lastContactDate = next;
+      persistStateQuiet();
+      // カード内の次回目安と上部通知を更新
+      document.querySelectorAll(`.card[data-id="${id}"] .card-last-contact`).forEach(wrap => {
+        const note = wrap.querySelector('.card-last-contact-next');
+        if (!note) return;
+        if (!next) {
+          note.textContent = '未入力（1ヶ月後に上部へ出ます）';
+          return;
+        }
+        const due = addMonthsToDate(next, 1);
+        note.textContent = `次回目安 ${formatDateJa(due) || due}`;
+      });
+      renderNotices();
+    }
+    window.setLastContactDate = setLastContactDate;
+
+    function markLeadContacted(id) {
+      const p = state.projects.find(x => x.id === id);
+      if (!p) return;
+      p.lastContactDate = todayStr();
+      saveState();
+      toast(`「${p.client || p.name}」に連絡した — 次回は1ヶ月後`);
+    }
+    window.markLeadContacted = markLeadContacted;
+
+    function deleteLeadFromNotice(id) {
+      const p = state.projects.find(x => x.id === id);
+      if (!p) return;
+      const label = p.client || p.name;
+      if (!confirm(`「${label}」を削除しますか？`)) return;
+      state.projects = state.projects.filter(x => x.id !== id);
+      saveState();
+      toast(`「${label}」を削除しました`);
+    }
+    window.deleteLeadFromNotice = deleteLeadFromNotice;
+
+    function getDueLeadReactivateNotices() {
+      const today = todayStr();
+      return (state.projects || [])
+        .filter(p => {
+          if (!p || (p.status !== 'leadreactivate' && p.status !== 'negotiating')) return false;
+          if (!p.lastContactDate) return false;
+          const due = addMonthsToDate(p.lastContactDate, 1);
+          return due && due <= today;
+        })
+        .sort((a, b) => String(a.lastContactDate).localeCompare(String(b.lastContactDate)));
+    }
 
     function setNegotiatingPhase(id, phase) {
       const p = state.projects.find(x => x.id === id);
@@ -11356,7 +11514,7 @@ ${MAIL_FOOTER}`,
     }
 
     function statusToSnsStatus(status) {
-      return { negotiating: 'draft', todo: 'draft', doing: 'scheduled', billing: 'scheduled', unpaid: 'scheduled', done: 'published' }[status] || 'draft';
+      return { negotiating: 'draft', todo: 'draft', doing: 'scheduled', billing: 'scheduled', unpaid: 'scheduled', leadreactivate: 'draft', done: 'published' }[status] || 'draft';
     }
 
     function saveProject() {
@@ -11517,7 +11675,7 @@ ${MAIL_FOOTER}`,
         const newProject = {
           id: uid(), ...data, phase, created: todayStr(),
           editorOutsource: false, editorDraftDueDate: '', editorDraftDays: '', editorRequestDate: '',
-          editorName: '', editorContact: '',
+          editorName: '', editorContact: '', lastContactDate: '',
         };
         ensureProjectFinance(newProject);
         if (newProject.type === 'ad-ops') {
@@ -11592,6 +11750,7 @@ ${MAIL_FOOTER}`,
         editorRequestDate: '',
         editorName: '',
         editorContact: '',
+        lastContactDate: '',
         closingDay: p.closingDay !== undefined ? p.closingDay : 25,
         opsStartDate: '',
         opsMonth: isAdOpsType(p) ? (p.opsMonth || parseOpsMonthFromName(p.name) || 1) : 0,
@@ -11647,6 +11806,11 @@ ${MAIL_FOOTER}`,
         if (status === 'doing' && isAdOpsType(p) && !p.prepayPhase) p.prepayPhase = '作成未';
         if (status === 'billing' && !p.phase) p.phase = isAdOpsType(p) ? '' : '作成未';
         if (status === 'unpaid') p.phase = '送付済';
+        if (status === 'leadreactivate') {
+          p.phase = '';
+          p.prepayPhase = '';
+          if (!p.lastContactDate) p.lastContactDate = todayStr();
+        }
         if (status === 'billing' || status === 'unpaid' || status === 'done') {
           ensureBillingDate(p);
           if (!isAdOpsType(p)) ensureDeliveredDate(p);
