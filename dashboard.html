@@ -1722,6 +1722,60 @@
       font-family: inherit;
     }
     .checklist-editor-deadline-note { color: var(--muted); font-size: .7rem; width: 100%; }
+    .checklist-editor-person {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 8px 12px;
+      margin: 0 0 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(80,120,200,.28);
+      background: rgba(80,120,200,.06);
+    }
+    .checklist-editor-person label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: .72rem;
+      font-weight: 700;
+      color: #5078c8;
+      min-width: 140px;
+      flex: 1;
+    }
+    .checklist-editor-person input[type="text"],
+    .checklist-editor-person select {
+      font: inherit;
+      font-size: .82rem;
+      font-weight: 600;
+      color: var(--text);
+      padding: 6px 8px;
+      border: 1px solid rgba(80,120,200,.3);
+      border-radius: 6px;
+      background: #fff;
+      min-width: 0;
+      width: 100%;
+    }
+    .checklist-editor-person input[type="text"]:focus,
+    .checklist-editor-person select:focus {
+      outline: none;
+      border-color: #5078c8;
+    }
+    .card-editor {
+      margin-top: 6px;
+      font-size: .75rem;
+      font-weight: 700;
+      color: #3a5f8a;
+      background: rgba(80,120,200,.08);
+      border: 1px solid rgba(80,120,200,.22);
+      border-radius: 6px;
+      padding: 5px 8px;
+      line-height: 1.35;
+    }
+    .card-editor .card-editor-contact {
+      font-weight: 600;
+      color: #5a7394;
+    }
     .checklist-item {
       display: flex;
       align-items: center;
@@ -3576,7 +3630,7 @@
     <header>
       <div>
         <div class="logo">n<span>ARK</span></div>
-        <div class="logo-sub">Business Dashboard · v220</div>
+        <div class="logo-sub">Business Dashboard · v221</div>
         <div class="header-page-links">
           <a class="btn" href="list.html">リスト管理</a>
           <a class="btn" href="funnel.html">営業ファネル</a>
@@ -4362,6 +4416,26 @@
 
     function isEditorOutsourceEnabled(p) {
       return !!(p && p.editorOutsource);
+    }
+
+    const EDITOR_CONTACT_OPTIONS = ['Chatwork', 'Discord', 'LINE', 'メール', 'Slack', 'その他'];
+
+    function formatEditorPersonLabel(name) {
+      const n = String(name || '').trim();
+      if (!n) return '';
+      return /さん$/.test(n) ? n : `${n}さん`;
+    }
+
+    function renderCardEditorInfo(p) {
+      if (!p || p.status !== 'doing' || !isEditorOutsourceEnabled(p)) return '';
+      const name = formatEditorPersonLabel(p.editorName);
+      const contact = String(p.editorContact || '').trim();
+      if (!name && !contact) {
+        return `<div class="card-editor">動画編集者 未入力<span class="card-editor-contact"> · フローで担当・連絡方法を入れてください</span></div>`;
+      }
+      const who = name ? `動画編集者 ${esc(name)}` : '動画編集者';
+      const how = contact ? ` <span class="card-editor-contact">· ${esc(contact)}</span>` : '';
+      return `<div class="card-editor">${who}${how}</div>`;
     }
 
     function isWorkflowGroupVisible(g, p) {
@@ -5961,6 +6035,8 @@ ${MAIL_FOOTER}`,
         if (p.editorDraftDueDate === undefined) p.editorDraftDueDate = '';
         if (p.editorDraftDays === undefined) p.editorDraftDays = '';
         if (p.editorRequestDate === undefined) p.editorRequestDate = '';
+        if (p.editorName === undefined) p.editorName = '';
+        if (p.editorContact === undefined) p.editorContact = '';
         if (p.type === 'funnel-build' || p.category === 'funnel' || p.type === 'funnel') {
           p.category = 'funnel';
           p.type = 'funnel';
@@ -10173,6 +10249,7 @@ ${MAIL_FOOTER}`,
             ${actions}
           </div>
           <div class="card-meta">${meta}</div>
+          ${renderCardEditorInfo(p)}
           ${deadline}
           ${adOpsClosingLine}
           ${paymentDueLine}
@@ -11440,6 +11517,7 @@ ${MAIL_FOOTER}`,
         const newProject = {
           id: uid(), ...data, phase, created: todayStr(),
           editorOutsource: false, editorDraftDueDate: '', editorDraftDays: '', editorRequestDate: '',
+          editorName: '', editorContact: '',
         };
         ensureProjectFinance(newProject);
         if (newProject.type === 'ad-ops') {
@@ -11512,6 +11590,8 @@ ${MAIL_FOOTER}`,
         editorDraftDueDate: '',
         editorDraftDays: '',
         editorRequestDate: '',
+        editorName: '',
+        editorContact: '',
         closingDay: p.closingDay !== undefined ? p.closingDay : 25,
         opsStartDate: '',
         opsMonth: isAdOpsType(p) ? (p.opsMonth || parseOpsMonthFromName(p.name) || 1) : 0,
@@ -12711,6 +12791,23 @@ ${MAIL_FOOTER}`,
       const groupsHtml = wf.groups.map(g => {
         if (g.optional && g.gateKey === EDITOR_OUTSOURCE_GATE) {
           const on = isEditorOutsourceEnabled(p);
+          const personFields = on ? `
+          <div class="checklist-editor-person" onclick="event.stopPropagation()">
+            <label>動画編集者
+              <input type="text" value="${esc(p.editorName || '')}" placeholder="例: 山田"
+                     onchange="setEditorAssignee('${p.id}', this.value, null)"
+                     onblur="setEditorAssignee('${p.id}', this.value, null)">
+            </label>
+            <label>連絡方法
+              <input type="text" list="editorContactList_${p.id}" value="${esc(p.editorContact || '')}"
+                     placeholder="Chatwork / Discord / LINE など"
+                     onchange="setEditorAssignee('${p.id}', null, this.value)"
+                     onblur="setEditorAssignee('${p.id}', null, this.value)">
+              <datalist id="editorContactList_${p.id}">
+                ${EDITOR_CONTACT_OPTIONS.map(opt => `<option value="${esc(opt)}"></option>`).join('')}
+              </datalist>
+            </label>
+          </div>` : '';
           return `
         <div class="checklist-group${on ? '' : ' gated-off'}">
           <label class="checklist-group-gate">
@@ -12720,6 +12817,7 @@ ${MAIL_FOOTER}`,
             <span class="checklist-group-gate-hint">${on ? '外注フローを使用中（自分編集項目は戻りチェックに切替）' : 'チェックで項目を表示（自分で編集するときはオフのまま）'}</span>
           </label>
           <div class="checklist-group-steps">
+            ${personFields}
             ${on ? g.steps.map(renderStepItem).join('') : ''}
           </div>
         </div>`;
@@ -12785,6 +12883,41 @@ ${MAIL_FOOTER}`,
         : `「${p.name}」編集者依頼オフ（自分で編集）`);
     }
     window.toggleEditorOutsource = toggleEditorOutsource;
+
+    function setEditorAssignee(projectId, nameVal, contactVal) {
+      const p = state.projects.find(x => x.id === projectId);
+      if (!p) return;
+      let changed = false;
+      if (nameVal !== null && nameVal !== undefined) {
+        const next = String(nameVal).trim();
+        if ((p.editorName || '') !== next) {
+          p.editorName = next;
+          changed = true;
+        }
+      }
+      if (contactVal !== null && contactVal !== undefined) {
+        const next = String(contactVal).trim();
+        if ((p.editorContact || '') !== next) {
+          p.editorContact = next;
+          changed = true;
+        }
+      }
+      if (!changed) return;
+      persistStateQuiet();
+      // 進行中カードの表示だけ更新（チェックリスト入力中のフォーカスを保つ）
+      document.querySelectorAll(`.card[data-id="${projectId}"]`).forEach(card => {
+        const existing = card.querySelector('.card-editor');
+        const html = renderCardEditorInfo(p);
+        if (existing) {
+          if (html) existing.outerHTML = html;
+          else existing.remove();
+        } else if (html) {
+          const meta = card.querySelector('.card-meta');
+          if (meta) meta.insertAdjacentHTML('afterend', html);
+        }
+      });
+    }
+    window.setEditorAssignee = setEditorAssignee;
 
     function setEditorDraftDays(projectId, daysVal) {
       const p = state.projects.find(x => x.id === projectId);
