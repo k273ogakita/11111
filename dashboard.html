@@ -3472,7 +3472,7 @@
     <header>
       <div>
         <div class="logo">n<span>ARK</span></div>
-        <div class="logo-sub">Business Dashboard · v224</div>
+        <div class="logo-sub">Business Dashboard · v225</div>
         <div class="header-page-links">
           <a class="btn" href="list.html">リスト管理</a>
           <a class="btn" href="funnel.html">営業ファネル</a>
@@ -4177,6 +4177,7 @@
             <code>https://k273ogakita.github.io</code><br>
             <code>http://127.0.0.1:8878</code>
           </li>
+          <li>左メニュー <strong>データアクセス</strong> でスコープ追加：<code>https://www.googleapis.com/auth/calendar.readonly</code>（「カレンダーの予定を表示」）</li>
           <li>作ったクライアントIDを上に貼って保存 → 「Googleと連携」</li>
         </ol>
         費用は個人利用の範囲なら実質かかりません。読み取り専用です（Googleの予定をダッシュボードから消しません）。
@@ -12777,9 +12778,15 @@ ${MAIL_FOOTER}`,
 
     function gcalDateKeyFromEventStart(start) {
       if (!start) return '';
-      if (start.date) return start.date; // all-day
-      if (start.dateTime) return String(start.dateTime).slice(0, 10);
-      return '';
+      if (start.date) return String(start.date).slice(0, 10); // all-day（日付そのまま）
+      if (!start.dateTime) return '';
+      const d = new Date(start.dateTime);
+      if (Number.isNaN(d.getTime())) return String(start.dateTime).slice(0, 10);
+      // 日本時間で日付を取る（UTCのsliceだと日付がズレることがある）
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
     }
 
     function gcalTimeLabel(start) {
@@ -12787,6 +12794,18 @@ ${MAIL_FOOTER}`,
       const d = new Date(start.dateTime);
       if (Number.isNaN(d.getTime())) return '';
       return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    }
+
+    function gcalFriendlyApiError(status, body) {
+      const raw = String(body || '');
+      if (status === 403 && /accessNotConfigured|has not been used|disabled/i.test(raw)) {
+        return 'Calendar APIが有効化されていません。Google Cloudで Calendar API を有効にしてください';
+      }
+      if (status === 403 && /insufficient|ACCESS_TOKEN_SCOPE|permission/i.test(raw)) {
+        return 'カレンダー権限が足りません。データアクセスに calendar.readonly を追加し、「Googleと連携」をやり直してください';
+      }
+      if (status === 401) return '認証期限切れ。もう一度「Googleと連携」してください';
+      return 'Google APIエラー ' + status + ': ' + raw.slice(0, 160);
     }
 
     async function gcalApiGet(path, params) {
@@ -12801,11 +12820,11 @@ ${MAIL_FOOTER}`,
       if (res.status === 401) {
         gcalAccessToken = '';
         gcalTokenExpiresAt = 0;
-        throw new Error('認証期限切れ');
+        throw new Error('認証期限切れ。もう一度「Googleと連携」してください');
       }
       if (!res.ok) {
         const t = await res.text();
-        throw new Error('Google APIエラー ' + res.status + ': ' + t.slice(0, 180));
+        throw new Error(gcalFriendlyApiError(res.status, t));
       }
       return res.json();
     }
@@ -12847,13 +12866,24 @@ ${MAIL_FOOTER}`,
       gcalFetchInFlight = (async () => {
         setGcalStatus('Googleカレンダーを取得中…', '');
         try {
-          await ensureGcalAccessToken(!!force);
-          const list = await gcalApiGet('/users/me/calendarList', { minAccessRole: 'reader' });
-          const calendars = (list.items || []).filter(c => c.selected !== false);
+          await ensureGcalAccessToken(true);
+          let calendars = [];
+          try {
+            const list = await gcalApiGet('/users/me/calendarList', { minAccessRole: 'reader' });
+            calendars = (list.items || []).slice();
+          } catch (listErr) {
+            console.warn('calendarList failed, fallback to primary', listErr);
+          }
+          // 表示オフのカレンダーも拾う。最低でも primary は必ず見る
+          if (!calendars.some(c => c.id === 'primary')) {
+            calendars.unshift({ id: 'primary', summary: 'メイン' });
+          }
           const byDate = {};
           let count = 0;
+          const calNames = [];
           for (const cal of calendars) {
             let pageToken = '';
+            let calCount = 0;
             do {
               const data = await gcalApiGet('/calendars/' + encodeURIComponent(cal.id) + '/events', {
                 timeMin: range.timeMin,
@@ -12880,9 +12910,11 @@ ${MAIL_FOOTER}`,
                   gcalHtmlLink: ev.htmlLink || '',
                 });
                 count += 1;
+                calCount += 1;
               });
               pageToken = data.nextPageToken || '';
             } while (pageToken);
+            if (calCount > 0) calNames.push((cal.summary || cal.id) + ':' + calCount);
           }
           gcalEventsByDate = byDate;
           gcalCacheRange = range;
@@ -12890,7 +12922,17 @@ ${MAIL_FOOTER}`,
           const when = new Date();
           const hh = String(when.getHours()).padStart(2, '0');
           const mm = String(when.getMinutes()).padStart(2, '0');
-          setGcalStatus(`Google連携中 · <strong>${count}件</strong>（最終取得 ${hh}:${mm}）`, 'ok');
+          if (count === 0) {
+            setGcalStatus(
+              `Google連携中 · <strong>0件</strong>（最終取得 ${hh}:${mm}）。PCの <a href="https://calendar.google.com/" target="_blank" rel="noopener">calendar.google.com</a> に同じ予定が見えるか確認してください`,
+              'err'
+            );
+          } else {
+            setGcalStatus(
+              `Google連携中 · <strong>${count}件</strong>（最終取得 ${hh}:${mm}${calNames.length ? '・' + esc(calNames.join(', ')) : ''}）`,
+              'ok'
+            );
+          }
           renderCalendar(false);
         } catch (err) {
           console.warn('gcal fetch failed', err);
