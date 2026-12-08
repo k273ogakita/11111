@@ -1419,6 +1419,29 @@
     .cal-legend-dot.monthly-review { background: #3278c8; }
     .cal-legend-dot.fb-post { background: #3b5998; }
     .cal-legend-dot.delivery { background: #d4a800; }
+    .cal-event.gcal {
+      background: rgba(66,133,244,.12);
+      color: #1a56b0;
+      border-left: 2px solid #4285f4;
+      font-weight: 700;
+    }
+    .cal-legend-dot.gcal { background: #4285f4; }
+    .gcal-toolbar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      margin: 0 0 10px; padding: 10px 12px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    }
+    .gcal-status { font-size: .82rem; color: var(--muted); flex: 1; min-width: 180px; }
+    .gcal-status strong { color: var(--text); font-weight: 700; }
+    .gcal-status.ok strong { color: #1a56b0; }
+    .gcal-status.err { color: #b33; }
+    .gcal-help {
+      font-size: .78rem; color: var(--muted); line-height: 1.55; margin-top: 8px;
+    }
+    .gcal-help ol { margin: 6px 0 0 1.2em; }
+    .gcal-help code {
+      font-size: .75rem; background: var(--surface-2); padding: 1px 5px; border-radius: 4px;
+    }
     .cal-day.clickable {
       cursor: pointer;
       transition: background .12s;
@@ -3449,7 +3472,7 @@
     <header>
       <div>
         <div class="logo">n<span>ARK</span></div>
-        <div class="logo-sub">Business Dashboard · v223</div>
+        <div class="logo-sub">Business Dashboard · v224</div>
         <div class="header-page-links">
           <a class="btn" href="list.html">リスト管理</a>
           <a class="btn" href="funnel.html">営業ファネル</a>
@@ -3543,8 +3566,16 @@
     <section class="section">
       <div class="section-header">
         <div class="section-title">カレンダー</div>
+        <div class="section-actions">
+          <button type="button" class="btn btn-ghost" id="gcalRefreshBtn" onclick="refreshGoogleCalendar(true)" title="Googleから再取得">更新</button>
+          <button type="button" class="btn" id="gcalConnectBtn" onclick="connectGoogleCalendar()">Googleと連携</button>
+          <button type="button" class="btn btn-ghost" onclick="openGcalSetupModal()">設定</button>
+        </div>
       </div>
       <div class="calendar-wrap">
+        <div class="gcal-toolbar" id="gcalToolbar">
+          <div class="gcal-status" id="gcalStatus">Googleカレンダー未連携（実動予定はGoogle、締切・ルーティンはダッシュボード）</div>
+        </div>
         <div class="calendar-nav">
           <button type="button" class="calendar-nav-btn" id="calPrevBtn" onclick="shiftCalendar(-1)" aria-label="前の月">‹</button>
           <div class="calendar-nav-title" id="calTitle"></div>
@@ -3553,6 +3584,7 @@
         </div>
         <div id="calGrid"></div>
         <div class="cal-legend">
+          <div class="cal-legend-item"><div class="cal-legend-dot gcal"></div>📅 Google（実動予定）</div>
           <div class="cal-legend-item"><div class="cal-legend-dot client"></div>📌 案件の期日（初稿提出・最終納品）</div>
           <div class="cal-legend-item"><div class="cal-legend-dot editor-draft"></div>🎬 編集者からの初稿提出</div>
           <div class="cal-legend-item"><div class="cal-legend-dot event"></div>📍 イベント・現場（撮影/勉強会/打合せ）</div>
@@ -4127,8 +4159,39 @@
     </div>
   </div>
 
+  <div class="modal-overlay" id="gcalSetupModal">
+    <div class="modal" style="max-width:560px">
+      <h2>Googleカレンダー連携</h2>
+      <p class="gcal-help">実動予定（打合せ・訪問など）はGoogle、締切・振り返りなどは今までどおりダッシュボードに残します。両方をカレンダーに重ねて表示します。</p>
+      <div class="form-group" style="margin-top:12px">
+        <label for="gcalClientIdInput">OAuthクライアントID</label>
+        <input type="text" id="gcalClientIdInput" placeholder="123456789-xxxx.apps.googleusercontent.com" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="gcal-help">
+        <strong>初回だけ（Google Cloud・同じGoogleアカウント）</strong>
+        <ol>
+          <li>初めてなら <a href="https://console.cloud.google.com/apis/credentials/consent" target="_blank" rel="noopener">OAuth同意画面</a> を作成（User Type: 外部／テスト中でOK。テストユーザーに自分のGmailを追加）</li>
+          <li><a href="https://console.cloud.google.com/apis/library/calendar-json.googleapis.com" target="_blank" rel="noopener">Calendar API</a> を有効化</li>
+          <li><a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">認証情報</a> → 「OAuthクライアントID」作成（アプリケーションの種類: <strong>ウェブアプリケーション</strong>）</li>
+          <li>承認済みの JavaScript 生成元に次を追加<br>
+            <code>https://k273ogakita.github.io</code><br>
+            <code>http://127.0.0.1:8878</code>
+          </li>
+          <li>作ったクライアントIDを上に貼って保存 → 「Googleと連携」</li>
+        </ol>
+        費用は個人利用の範囲なら実質かかりません。読み取り専用です（Googleの予定をダッシュボードから消しません）。
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" onclick="disconnectGoogleCalendar()">連携解除</button>
+        <button type="button" class="btn" onclick="closeGcalSetupModal()">閉じる</button>
+        <button type="button" class="btn btn-primary" onclick="saveGcalSetup()">保存</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script>
     const ROOT = '/Users/ogata/Desktop/nARK';
 
@@ -12513,6 +12576,11 @@ ${MAIL_FOOTER}`,
           if (e.deadline) { cls += ' cal-event-deadline'; prefix = '📌 '; }
           if (e.isEvent) { cls += ' cal-event-strong'; prefix = '📍 '; }
           if (e.isRemote) { prefix = '🏠 '; }
+          if (e.isGcal) { prefix = '📅 '; }
+          if (e.isGcal && e.gcalHtmlLink) {
+            const href = encodeURI(String(e.gcalHtmlLink));
+            return `<div class="${cls}" data-tip="${esc(tip)} — クリックでGoogleで開く" onclick="event.stopPropagation();window.open(decodeURI('${href.replace(/'/g, '%27')}'),'_blank','noopener')">${prefix}${esc(e.label)}</div>`;
+          }
           if (isSchedTask) {
             return `<div class="${cls} draggable-task cal-event-editable" draggable="true" data-tip="${esc(tip)} — クリックで編集／ドラッグで別日に移動" onclick="event.stopPropagation();openTaskModal('${e.taskId}')" ondragstart="onCalTaskDragStart(event,'${e.taskId}')" ondragend="onCalTaskDragEnd(event)">${prefix}${esc(e.label)}</div>`;
           }
@@ -12575,6 +12643,327 @@ ${MAIL_FOOTER}`,
       renderCalendar();
     }
     window.resetCalendar = resetCalendar;
+
+
+    /* ── Google Calendar（実動予定・読み取り専用） ── */
+    const GCAL_CLIENT_ID_KEY = 'nark_gcal_client_id';
+    const GCAL_ENABLED_KEY = 'nark_gcal_enabled';
+    const GCAL_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly';
+    let gcalTokenClient = null;
+    let gcalAccessToken = '';
+    let gcalTokenExpiresAt = 0;
+    let gcalEventsByDate = {}; // { 'YYYY-MM-DD': [eventObj, ...] }
+    let gcalCacheRange = null; // { timeMin, timeMax }
+    let gcalLastFetchedAt = 0;
+    let gcalFetchInFlight = null;
+    let gcalStatusText = '';
+
+    function getGcalClientId() {
+      return (localStorage.getItem(GCAL_CLIENT_ID_KEY) || '').trim();
+    }
+
+    function isGcalEnabled() {
+      return localStorage.getItem(GCAL_ENABLED_KEY) === '1' && !!getGcalClientId();
+    }
+
+    function setGcalStatus(msg, kind) {
+      gcalStatusText = msg || '';
+      const el = document.getElementById('gcalStatus');
+      if (!el) return;
+      el.className = 'gcal-status' + (kind ? ' ' + kind : '');
+      el.innerHTML = msg;
+      const btn = document.getElementById('gcalConnectBtn');
+      if (btn) btn.textContent = isGcalEnabled() && gcalAccessToken ? '再連携' : 'Googleと連携';
+    }
+
+    function openGcalSetupModal() {
+      const input = document.getElementById('gcalClientIdInput');
+      if (input) input.value = getGcalClientId();
+      document.getElementById('gcalSetupModal').classList.add('open');
+    }
+    window.openGcalSetupModal = openGcalSetupModal;
+
+    function closeGcalSetupModal() {
+      document.getElementById('gcalSetupModal').classList.remove('open');
+    }
+    window.closeGcalSetupModal = closeGcalSetupModal;
+
+    function saveGcalSetup() {
+      const input = document.getElementById('gcalClientIdInput');
+      const id = (input && input.value || '').trim();
+      if (!id) {
+        toast('クライアントIDを貼り付けてください');
+        return;
+      }
+      if (!id.includes('.apps.googleusercontent.com')) {
+        if (!confirm('通常のクライアントID形式と違うようです。このまま保存しますか？')) return;
+      }
+      localStorage.setItem(GCAL_CLIENT_ID_KEY, id);
+      gcalTokenClient = null;
+      closeGcalSetupModal();
+      toast('クライアントIDを保存しました。続けて「Googleと連携」を押してください');
+      setGcalStatus('クライアントID保存済み — 「Googleと連携」を押してください', '');
+    }
+    window.saveGcalSetup = saveGcalSetup;
+
+    function disconnectGoogleCalendar() {
+      const prevToken = gcalAccessToken;
+      localStorage.setItem(GCAL_ENABLED_KEY, '0');
+      gcalAccessToken = '';
+      gcalTokenExpiresAt = 0;
+      gcalEventsByDate = {};
+      gcalCacheRange = null;
+      gcalLastFetchedAt = 0;
+      if (prevToken && window.google && google.accounts && google.accounts.oauth2) {
+        try { google.accounts.oauth2.revoke(prevToken); } catch (_) {}
+      }
+      setGcalStatus('Googleカレンダー未連携（実動予定はGoogle、締切・ルーティンはダッシュボード）', '');
+      renderCalendar(false);
+      toast('Google連携を解除しました');
+      closeGcalSetupModal();
+    }
+    window.disconnectGoogleCalendar = disconnectGoogleCalendar;
+
+    function ensureGcalTokenClient() {
+      const clientId = getGcalClientId();
+      if (!clientId) return null;
+      if (!(window.google && google.accounts && google.accounts.oauth2)) return null;
+      if (gcalTokenClient) return gcalTokenClient;
+      gcalTokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: GCAL_SCOPE,
+        callback: () => {},
+      });
+      return gcalTokenClient;
+    }
+
+    function requestGcalAccessToken(prompt) {
+      return new Promise((resolve, reject) => {
+        const client = ensureGcalTokenClient();
+        if (!client) {
+          reject(new Error('Googleのスクリプト未読込、またはクライアントID未設定'));
+          return;
+        }
+        client.callback = (resp) => {
+          if (resp && resp.error) {
+            reject(new Error(resp.error_description || resp.error));
+            return;
+          }
+          gcalAccessToken = resp.access_token || '';
+          const expiresIn = Number(resp.expires_in) || 3600;
+          gcalTokenExpiresAt = Date.now() + Math.max(60, expiresIn - 60) * 1000;
+          resolve(gcalAccessToken);
+        };
+        try {
+          const opts = {};
+          if (prompt !== undefined) opts.prompt = prompt;
+          client.requestAccessToken(opts);
+        } catch (err) {
+          reject(err);
+        }
+      });
+    }
+
+    async function ensureGcalAccessToken(interactive) {
+      if (gcalAccessToken && Date.now() < gcalTokenExpiresAt) return gcalAccessToken;
+      // まずサイレント、だめなら対話
+      try {
+        return await requestGcalAccessToken('');
+      } catch (err) {
+        if (!interactive) throw err;
+        return await requestGcalAccessToken('consent');
+      }
+    }
+
+    function gcalDateKeyFromEventStart(start) {
+      if (!start) return '';
+      if (start.date) return start.date; // all-day
+      if (start.dateTime) return String(start.dateTime).slice(0, 10);
+      return '';
+    }
+
+    function gcalTimeLabel(start) {
+      if (!start || start.date || !start.dateTime) return '';
+      const d = new Date(start.dateTime);
+      if (Number.isNaN(d.getTime())) return '';
+      return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    }
+
+    async function gcalApiGet(path, params) {
+      const token = await ensureGcalAccessToken(false);
+      const url = new URL('https://www.googleapis.com/calendar/v3' + path);
+      Object.entries(params || {}).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && v !== '') url.searchParams.set(k, v);
+      });
+      const res = await fetch(url.toString(), {
+        headers: { Authorization: 'Bearer ' + token },
+      });
+      if (res.status === 401) {
+        gcalAccessToken = '';
+        gcalTokenExpiresAt = 0;
+        throw new Error('認証期限切れ');
+      }
+      if (!res.ok) {
+        const t = await res.text();
+        throw new Error('Google APIエラー ' + res.status + ': ' + t.slice(0, 180));
+      }
+      return res.json();
+    }
+
+    function getGcalNeededRange() {
+      const months = getCalendarDisplayMonths();
+      const first = months[0];
+      const last = months[months.length - 1];
+      const timeMin = new Date(first.year, first.month, 1);
+      const timeMax = new Date(last.year, last.month + 1, 1);
+      // バッファ少し
+      timeMin.setDate(timeMin.getDate() - 7);
+      timeMax.setDate(timeMax.getDate() + 7);
+      return { timeMin: timeMin.toISOString(), timeMax: timeMax.toISOString() };
+    }
+
+    function mergeGcalItemsIntoEvents(events) {
+      Object.keys(gcalEventsByDate).forEach(dateStr => {
+        const items = gcalEventsByDate[dateStr] || [];
+        if (!items.length) return;
+        if (!events[dateStr]) events[dateStr] = [];
+        // Google予定を先頭寄りに
+        events[dateStr] = items.concat(events[dateStr]);
+      });
+      return events;
+    }
+
+    async function fetchGoogleCalendarEvents(force) {
+      if (!isGcalEnabled()) return;
+      if (gcalFetchInFlight) return gcalFetchInFlight;
+      const range = getGcalNeededRange();
+      const freshEnough = !force
+        && gcalCacheRange
+        && gcalCacheRange.timeMin <= range.timeMin
+        && gcalCacheRange.timeMax >= range.timeMax
+        && (Date.now() - gcalLastFetchedAt) < 5 * 60 * 1000;
+      if (freshEnough) return;
+
+      gcalFetchInFlight = (async () => {
+        setGcalStatus('Googleカレンダーを取得中…', '');
+        try {
+          await ensureGcalAccessToken(!!force);
+          const list = await gcalApiGet('/users/me/calendarList', { minAccessRole: 'reader' });
+          const calendars = (list.items || []).filter(c => c.selected !== false);
+          const byDate = {};
+          let count = 0;
+          for (const cal of calendars) {
+            let pageToken = '';
+            do {
+              const data = await gcalApiGet('/calendars/' + encodeURIComponent(cal.id) + '/events', {
+                timeMin: range.timeMin,
+                timeMax: range.timeMax,
+                singleEvents: 'true',
+                orderBy: 'startTime',
+                maxResults: '250',
+                pageToken: pageToken || undefined,
+              });
+              (data.items || []).forEach(ev => {
+                if (ev.status === 'cancelled') return;
+                const dateStr = gcalDateKeyFromEventStart(ev.start);
+                if (!dateStr) return;
+                const time = gcalTimeLabel(ev.start);
+                const summary = (ev.summary || '（無題）').trim();
+                const label = time ? `${time} ${summary}` : summary;
+                if (!byDate[dateStr]) byDate[dateStr] = [];
+                byDate[dateStr].push({
+                  label,
+                  category: 'gcal',
+                  client: cal.summary || 'Google',
+                  status: '',
+                  isGcal: true,
+                  gcalHtmlLink: ev.htmlLink || '',
+                });
+                count += 1;
+              });
+              pageToken = data.nextPageToken || '';
+            } while (pageToken);
+          }
+          gcalEventsByDate = byDate;
+          gcalCacheRange = range;
+          gcalLastFetchedAt = Date.now();
+          const when = new Date();
+          const hh = String(when.getHours()).padStart(2, '0');
+          const mm = String(when.getMinutes()).padStart(2, '0');
+          setGcalStatus(`Google連携中 · <strong>${count}件</strong>（最終取得 ${hh}:${mm}）`, 'ok');
+          renderCalendar(false);
+        } catch (err) {
+          console.warn('gcal fetch failed', err);
+          setGcalStatus('Google取得に失敗: ' + (err && err.message ? err.message : err), 'err');
+        } finally {
+          gcalFetchInFlight = null;
+        }
+      })();
+      return gcalFetchInFlight;
+    }
+
+    async function connectGoogleCalendar() {
+      if (!getGcalClientId()) {
+        openGcalSetupModal();
+        toast('先にクライアントIDを保存してください');
+        return;
+      }
+      // GIS読込待ち
+      let tries = 0;
+      while (!(window.google && google.accounts && google.accounts.oauth2) && tries < 40) {
+        await new Promise(r => setTimeout(r, 100));
+        tries += 1;
+      }
+      if (!(window.google && google.accounts && google.accounts.oauth2)) {
+        toast('Googleログイン用スクリプトを読み込めませんでした。ネット接続を確認してください');
+        return;
+      }
+      try {
+        setGcalStatus('Googleアカウントの許可待ち…', '');
+        await requestGcalAccessToken('consent');
+        localStorage.setItem(GCAL_ENABLED_KEY, '1');
+        toast('Googleカレンダーと連携しました');
+        await fetchGoogleCalendarEvents(true);
+      } catch (err) {
+        console.warn(err);
+        setGcalStatus('連携できませんでした: ' + (err && err.message ? err.message : err), 'err');
+        toast('Google連携をキャンセル、または失敗しました');
+      }
+    }
+    window.connectGoogleCalendar = connectGoogleCalendar;
+
+    async function refreshGoogleCalendar(force) {
+      if (!isGcalEnabled()) {
+        toast('先に「Googleと連携」してください');
+        return;
+      }
+      await fetchGoogleCalendarEvents(!!force);
+      if (force) toast('Googleカレンダーを更新しました');
+    }
+    window.refreshGoogleCalendar = refreshGoogleCalendar;
+
+    async function initGoogleCalendar() {
+      if (!getGcalClientId()) {
+        setGcalStatus('Googleカレンダー未連携 — 「設定」でクライアントIDを保存 →「Googleと連携」', '');
+        return;
+      }
+      if (!isGcalEnabled()) {
+        setGcalStatus('クライアントID保存済み — 「Googleと連携」を押してください', '');
+        return;
+      }
+      setGcalStatus('Google連携の準備中…', '');
+      // GISの読込を待つ
+      let tries = 0;
+      while (!(window.google && google.accounts && google.accounts.oauth2) && tries < 50) {
+        await new Promise(r => setTimeout(r, 100));
+        tries += 1;
+      }
+      try {
+        await fetchGoogleCalendarEvents(false);
+      } catch (err) {
+        setGcalStatus('再連携が必要です — 「Googleと連携」を押してください', 'err');
+      }
+    }
 
     function getCalendarEvents() {
       const events = {};
@@ -12747,10 +13136,12 @@ ${MAIL_FOOTER}`,
           deadline: true,
         });
       });
+      // Googleカレンダー（実動予定）を重ねる
+      mergeGcalItemsIntoEvents(events);
       return events;
     }
 
-    function renderCalendar() {
+    function renderCalendar(triggerGcalFetch = true) {
       const months = getCalendarDisplayMonths();
       // 月名は各カレンダー見出しに出す（「8月・9月」のまとめ表示はしない）
       const y0 = months[0].year;
@@ -12764,6 +13155,9 @@ ${MAIL_FOOTER}`,
       document.getElementById('calGrid').innerHTML = months.map(m =>
         buildCalendarMonthHtml(m.year, m.month, events, today, m.label)
       ).join('');
+      if (triggerGcalFetch && isGcalEnabled()) {
+        fetchGoogleCalendarEvents(false);
+      }
     }
 
     /* ── Init ── */
@@ -12794,6 +13188,9 @@ ${MAIL_FOOTER}`,
     document.getElementById('taskModal').addEventListener('click', e => {
       if (e.target === e.currentTarget) closeTaskModal();
     });
+    document.getElementById('gcalSetupModal').addEventListener('click', e => {
+      if (e.target === e.currentTarget) closeGcalSetupModal();
+    });
     document.getElementById('kanban').addEventListener('click', e => {
       const btn = e.target.closest('[data-follow-mail]');
       if (!btn) return;
@@ -12805,7 +13202,7 @@ ${MAIL_FOOTER}`,
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') {
         closeProjectModal(); closePathModal(); closeChecklistModal();
-        closeSubModal(); closeAdModal(); closeOpsModal(); closeBizTodoModal(); closeBizProjectModal(); closeTaskModal();
+        closeSubModal(); closeAdModal(); closeOpsModal(); closeBizTodoModal(); closeBizProjectModal(); closeTaskModal(); closeGcalSetupModal();
       }
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
         const t = e.target;
@@ -12818,6 +13215,11 @@ ${MAIL_FOOTER}`,
     });
 
     initAuthGate();
+    // 認証後にダッシュボードが出たらGoogleカレンダーも初期化（表示後に呼ぶ）
+    setTimeout(() => { try { initGoogleCalendar(); } catch (_) {} }, 500);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && isGcalEnabled()) fetchGoogleCalendarEvents(false);
+    });
   </script>
 </body>
 </html>
