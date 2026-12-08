@@ -3472,7 +3472,7 @@
     <header>
       <div>
         <div class="logo">n<span>ARK</span></div>
-        <div class="logo-sub">Business Dashboard · v225</div>
+        <div class="logo-sub">Business Dashboard · v226</div>
         <div class="header-page-links">
           <a class="btn" href="list.html">リスト管理</a>
           <a class="btn" href="funnel.html">営業ファネル</a>
@@ -12874,11 +12874,13 @@ ${MAIL_FOOTER}`,
           } catch (listErr) {
             console.warn('calendarList failed, fallback to primary', listErr);
           }
-          // 表示オフのカレンダーも拾う。最低でも primary は必ず見る
-          if (!calendars.some(c => c.id === 'primary')) {
-            calendars.unshift({ id: 'primary', summary: 'メイン' });
+          // primary はメールIDでも返るので、別名 primary を二重追加しない
+          const hasPrimary = calendars.some(c => c.id === 'primary' || c.primary === true);
+          if (!hasPrimary) {
+            calendars.unshift({ id: 'primary', summary: 'メイン', primary: true });
           }
           const byDate = {};
+          const seenEventKeys = new Set();
           let count = 0;
           const calNames = [];
           for (const cal of calendars) {
@@ -12897,6 +12899,12 @@ ${MAIL_FOOTER}`,
                 if (ev.status === 'cancelled') return;
                 const dateStr = gcalDateKeyFromEventStart(ev.start);
                 if (!dateStr) return;
+                // 同一予定の二重取得を除外（primary とメールIDなど）
+                const dedupeKey = ev.id
+                  ? String(ev.id) + '|' + dateStr + '|' + (ev.start && (ev.start.dateTime || ev.start.date) || '')
+                  : dateStr + '|' + (ev.start && (ev.start.dateTime || ev.start.date) || '') + '|' + (ev.summary || '');
+                if (seenEventKeys.has(dedupeKey)) return;
+                seenEventKeys.add(dedupeKey);
                 const time = gcalTimeLabel(ev.start);
                 const summary = (ev.summary || '（無題）').trim();
                 const label = time ? `${time} ${summary}` : summary;
