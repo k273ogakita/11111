@@ -1072,6 +1072,9 @@
       border: 1px solid var(--border);
       border-radius: var(--radius);
       overflow: hidden;
+      max-width: 100%;
+      width: 100%;
+      box-sizing: border-box;
     }
     .calendar-nav {
       display: flex;
@@ -1127,7 +1130,9 @@
     }
     .calendar-grid {
       display: grid;
-      grid-template-columns: repeat(7, 1fr);
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      width: 100%;
+      box-sizing: border-box;
     }
     .cal-dow {
       text-align: center;
@@ -1137,16 +1142,21 @@
       color: var(--muted);
       padding: 8px 4px;
       border-bottom: 1px solid var(--border);
+      min-width: 0;
+      overflow: hidden;
     }
     .cal-dow:first-child { color: #c07070; }
     .cal-dow:last-child { color: #7090c0; }
     .cal-day {
       min-height: 72px;
+      min-width: 0;
       padding: 6px;
       border-right: 1px solid var(--border);
       border-bottom: 1px solid var(--border);
       position: relative;
       vertical-align: top;
+      overflow: hidden;
+      box-sizing: border-box;
     }
     .cal-day:nth-child(7n) { border-right: none; }
     .cal-day.other-month { background: rgba(58,53,48,.02); }
@@ -1171,6 +1181,8 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      max-width: 100%;
+      box-sizing: border-box;
       cursor: default;
       position: relative;
     }
@@ -3472,7 +3484,7 @@
     <header>
       <div>
         <div class="logo">n<span>ARK</span></div>
-        <div class="logo-sub">Business Dashboard · v227</div>
+        <div class="logo-sub">Business Dashboard · v228</div>
         <div class="header-page-links">
           <a class="btn" href="list.html">リスト管理</a>
           <a class="btn" href="funnel.html">営業ファネル</a>
