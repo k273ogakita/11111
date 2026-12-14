@@ -1245,6 +1245,109 @@
       color: var(--red-dim);
       line-height: 1.5;
     }
+    .growth-phase-panel {
+      background: linear-gradient(165deg, #f7fafc 0%, #eef3f8 100%);
+      border: 1px solid #d5dde8;
+      border-radius: var(--radius);
+      padding: 16px 18px 14px;
+      margin-bottom: 18px;
+    }
+    .growth-phase-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .growth-phase-kicker {
+      font-size: .68rem;
+      font-weight: 800;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: #5a7a9a;
+    }
+    .growth-phase-title {
+      font-size: 1.02rem;
+      font-weight: 800;
+      color: var(--text);
+      margin-top: 2px;
+    }
+    .growth-phase-now {
+      font-size: .85rem;
+      font-weight: 800;
+      color: #1f5f8a;
+      background: rgba(31,95,138,.1);
+      border: 1px solid rgba(31,95,138,.25);
+      border-radius: 999px;
+      padding: 6px 12px;
+      white-space: nowrap;
+    }
+    .growth-phase-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .growth-phase-item {
+      display: grid;
+      grid-template-columns: 64px 1fr auto;
+      gap: 10px;
+      align-items: center;
+      padding: 10px 12px;
+      background: rgba(255,255,255,.82);
+      border: 1px solid #dbe3ee;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: border-color .15s, box-shadow .15s, background .15s;
+      text-align: left;
+      font: inherit;
+      color: inherit;
+      width: 100%;
+    }
+    .growth-phase-item:hover { border-color: #9bb4cc; }
+    .growth-phase-item.upcoming {
+      opacity: .55;
+    }
+    .growth-phase-item.done {
+      opacity: .72;
+      background: rgba(255,255,255,.6);
+    }
+    .growth-phase-item.current {
+      opacity: 1;
+      border-color: #1f5f8a;
+      box-shadow: 0 0 0 2px rgba(31,95,138,.12);
+      background: #fff;
+    }
+    .growth-phase-num {
+      font-size: .72rem;
+      font-weight: 800;
+      letter-spacing: .04em;
+      color: #5a7a9a;
+    }
+    .growth-phase-item.current .growth-phase-num { color: #1f5f8a; }
+    .growth-phase-label {
+      font-size: .9rem;
+      font-weight: 700;
+      line-height: 1.4;
+      color: var(--text);
+    }
+    .growth-phase-badge {
+      font-size: .68rem;
+      font-weight: 800;
+      color: #fff;
+      background: #1f5f8a;
+      border-radius: 999px;
+      padding: 4px 9px;
+      letter-spacing: .04em;
+    }
+    .growth-phase-hint {
+      margin-top: 8px;
+      font-size: .72rem;
+      color: var(--muted);
+    }
     .morning-start-panel {
       background: linear-gradient(165deg, #fff7f0 0%, #fde8dc 100%);
       border: 1px solid rgba(232,149,106,.4);
@@ -3484,7 +3587,7 @@
     <header>
       <div>
         <div class="logo">n<span>ARK</span></div>
-        <div class="logo-sub">Business Dashboard · v228</div>
+        <div class="logo-sub">Business Dashboard · v229</div>
         <div class="header-page-links">
           <a class="btn" href="list.html">リスト管理</a>
           <a class="btn" href="funnel.html">営業ファネル</a>
@@ -3517,6 +3620,8 @@
     </div>
 
     <div class="notice-bar" id="noticeBar" style="display:none"></div>
+
+    <section class="growth-phase-panel" id="growthPhasePanel"></section>
 
     <section class="morning-start-panel" id="morningStartPanel"></section>
 
@@ -5240,8 +5345,18 @@ nark.visual.media@gmail.com
         reviewTextSaved: {},
         monthlyGoals: {},
         morningStart: {},
+        growthPhase: 1,
       };
     }
+
+    // 上＝第5、下＝第1。いまは第1フェーズ
+    const GROWTH_PHASES = [
+      { id: 5, title: '利益を投資してさらに成長する' },
+      { id: 4, title: '主役を自分にしない。価値を生み出す仕組み化' },
+      { id: 3, title: '人を増やしてチーム力を上げる' },
+      { id: 2, title: '狙って売上と利益をつくる' },
+      { id: 1, title: 'がむしゃらに経験を積む' },
+    ];
 
     const MORNING_START_STEPS = [
       { id: 'taskList', text: '今日のタスクだし' },
@@ -5854,6 +5969,8 @@ ${MAIL_FOOTER}`,
       if (!data.adExpenses) data.adExpenses = [];
       if (!data.opsExpenses) data.opsExpenses = [];
       if (!data.morningStart || typeof data.morningStart !== 'object') data.morningStart = {};
+      const gp = Number(data.growthPhase);
+      data.growthPhase = (gp >= 1 && gp <= 5) ? gp : 1;
       if (!data.bizTodos) data.bizTodos = [];
       if (!Array.isArray(data.bizProjects)) data.bizProjects = defaultBizProjects();
       if (!data.weeklyGoals || typeof data.weeklyGoals !== 'object') data.weeklyGoals = {};
@@ -7054,6 +7171,7 @@ ${MAIL_FOOTER}`,
       }
       renderDateTime();
       renderNotices();
+      renderGrowthPhases();
       renderMorningStart();
       renderCompass();
       renderStats();
@@ -7376,6 +7494,52 @@ ${MAIL_FOOTER}`,
       }
       return state.morningStart[key];
     }
+
+    function getGrowthPhase() {
+      const n = Number(state.growthPhase);
+      return (n >= 1 && n <= 5) ? n : 1;
+    }
+
+    function renderGrowthPhases() {
+      const el = document.getElementById('growthPhasePanel');
+      if (!el) return;
+      const current = getGrowthPhase();
+      el.innerHTML = `
+        <div class="growth-phase-head">
+          <div>
+            <div class="growth-phase-kicker">Growth · Phase</div>
+            <div class="growth-phase-title">事業の成長フェーズ</div>
+          </div>
+          <div class="growth-phase-now">いま 第${current}フェーズ</div>
+        </div>
+        <ul class="growth-phase-list">
+          ${GROWTH_PHASES.map(p => {
+            const cls = p.id === current ? 'current' : (p.id < current ? 'done' : 'upcoming');
+            const badge = p.id === current ? '<span class="growth-phase-badge">いま</span>' : '';
+            return `<li>
+              <button type="button" class="growth-phase-item ${cls}"
+                      onclick="setGrowthPhase(${p.id})"
+                      title="第${p.id}フェーズに切り替える">
+                <span class="growth-phase-num">第${p.id}フェーズ</span>
+                <span class="growth-phase-label">${esc(p.title)}</span>
+                ${badge}
+              </button>
+            </li>`;
+          }).join('')}
+        </ul>
+        <div class="growth-phase-hint">タップで現在フェーズを変えられます</div>
+      `;
+    }
+
+    function setGrowthPhase(phase) {
+      const next = Number(phase);
+      if (!(next >= 1 && next <= 5)) return;
+      if (getGrowthPhase() === next) return;
+      state.growthPhase = next;
+      saveState();
+      toast(`いま 第${next}フェーズ`);
+    }
+    window.setGrowthPhase = setGrowthPhase;
 
     function renderMorningStart() {
       const el = document.getElementById('morningStartPanel');
