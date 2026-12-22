@@ -3624,7 +3624,7 @@
     <header>
       <div>
         <div class="logo">n<span>ARK</span></div>
-        <div class="logo-sub">Business Dashboard · v233</div>
+        <div class="logo-sub">Business Dashboard · v234</div>
         <div class="header-page-links">
           <a class="btn" href="list.html">リスト管理</a>
           <a class="btn" href="funnel.html">営業ファネル</a>
@@ -8561,6 +8561,23 @@ ${MAIL_FOOTER}`,
       persistStateQuiet();
     }
 
+    const PDCA_REVIEW_SEED = 'pdca-review';
+    const PDCA_REVIEW_TEXT = 'PDCAの振り返りを実施する';
+
+    /** 今週以降の毎週に「PDCAの振り返り」目標を1回だけ入れる（削除後は再投入しない） */
+    function ensureWeeklyPdcaGoal(weekKey) {
+      if (!weekKey || weekKey < weekStartKey(0)) return;
+      ensureWeeklyGoals(state);
+      const seedKey = weekKey + ':' + PDCA_REVIEW_SEED;
+      if (state.weeklyGoalSeeded[seedKey]) return;
+      const goals = state.weeklyGoals[weekKey] || (state.weeklyGoals[weekKey] = []);
+      if (!goals.some(g => g.seed === PDCA_REVIEW_SEED || g.text === PDCA_REVIEW_TEXT)) {
+        goals.unshift({ id: uid(), text: PDCA_REVIEW_TEXT, done: false, seed: PDCA_REVIEW_SEED, steps: [] });
+      }
+      state.weeklyGoalSeeded[seedKey] = true;
+      persistStateQuiet();
+    }
+
     function getMondayDate(base) {
       const d = new Date(base.getFullYear(), base.getMonth(), base.getDate());
       const day = d.getDay();
@@ -8626,6 +8643,7 @@ ${MAIL_FOOTER}`,
       ensureWeeklyGoals(state);
       if (!Array.isArray(state.weeklyGoals[weekKey])) state.weeklyGoals[weekKey] = [];
       ensureWeek2MedicalBriefingGoal(weekKey);
+      ensureWeeklyPdcaGoal(weekKey);
       return state.weeklyGoals[weekKey];
     }
 
