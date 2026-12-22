@@ -512,6 +512,42 @@
     .col-leadreactivate .column-header {
       color: #5a7394;
     }
+    .custom-tasks {
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px dashed var(--border, #ddd);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: .78rem;
+    }
+    .custom-task {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    .custom-task.done .custom-task-text { text-decoration: line-through; opacity: .55; }
+    .custom-task-text { flex: 1; min-width: 0; word-break: break-all; }
+    .custom-task-del {
+      border: none;
+      background: none;
+      color: #999;
+      cursor: pointer;
+      font-size: .85rem;
+      padding: 0 4px;
+    }
+    .custom-task-del:hover { color: #c0392b; }
+    .custom-task-add { display: flex; gap: 4px; margin-top: 2px; }
+    .custom-task-add input {
+      flex: 1;
+      min-width: 0;
+      font-size: .75rem;
+      padding: 4px 6px;
+      border: 1px solid var(--border, #ddd);
+      border-radius: 6px;
+    }
+    .custom-task-add .btn { font-size: .72rem; padding: 3px 8px; }
     .card-last-contact {
       display: flex;
       align-items: center;
@@ -3587,7 +3623,7 @@
     <header>
       <div>
         <div class="logo">n<span>ARK</span></div>
-        <div class="logo-sub">Business Dashboard · v231</div>
+        <div class="logo-sub">Business Dashboard · v232</div>
         <div class="header-page-links">
           <a class="btn" href="list.html">リスト管理</a>
           <a class="btn" href="funnel.html">営業ファネル</a>
@@ -9504,6 +9540,54 @@ ${MAIL_FOOTER}`,
       </div>`;
     }
 
+    function renderCustomTasks(p) {
+      const tasks = Array.isArray(p.customTasks) ? p.customTasks : [];
+      const items = tasks.map(t => `
+        <label class="custom-task${t.done ? ' done' : ''}">
+          <input type="checkbox" ${t.done ? 'checked' : ''}
+                 onchange="toggleCustomTask('${p.id}','${t.id}',this.checked)">
+          <span class="custom-task-text">${esc(t.text)}</span>
+          <button type="button" class="custom-task-del" title="削除"
+                  onclick="event.preventDefault();event.stopPropagation();deleteCustomTask('${p.id}','${t.id}')">×</button>
+        </label>`).join('');
+      return `<div class="custom-tasks" onclick="event.stopPropagation()"
+                   onmousedown="stopCardDrag(event)" ontouchstart="stopCardDrag(event)">
+        ${items}
+        <div class="custom-task-add">
+          <input type="text" id="customTaskInput-${p.id}" placeholder="やることを追加（例: 資料の印刷）">
+          <button type="button" class="btn btn-ghost" onclick="addCustomTask('${p.id}')">追加</button>
+        </div>
+      </div>`;
+    }
+
+    function addCustomTask(id) {
+      const p = state.projects.find(x => x.id === id);
+      const input = document.getElementById(`customTaskInput-${id}`);
+      const text = input ? input.value.trim() : '';
+      if (!p || !text) return;
+      if (!Array.isArray(p.customTasks)) p.customTasks = [];
+      p.customTasks.push({ id: 'ct' + Date.now().toString(36), text, done: false });
+      saveState();
+    }
+    window.addCustomTask = addCustomTask;
+
+    function toggleCustomTask(id, taskId, checked) {
+      const p = state.projects.find(x => x.id === id);
+      const t = p && Array.isArray(p.customTasks) ? p.customTasks.find(x => x.id === taskId) : null;
+      if (!t) return;
+      t.done = !!checked;
+      saveState();
+    }
+    window.toggleCustomTask = toggleCustomTask;
+
+    function deleteCustomTask(id, taskId) {
+      const p = state.projects.find(x => x.id === id);
+      if (!p || !Array.isArray(p.customTasks)) return;
+      p.customTasks = p.customTasks.filter(x => x.id !== taskId);
+      saveState();
+    }
+    window.deleteCustomTask = deleteCustomTask;
+
     function renderPhaseButtons(p) {
       if (p.status === 'negotiating') {
         return `${renderLastContactField(p)}
@@ -9513,7 +9597,8 @@ ${MAIL_FOOTER}`,
         `).join('')}
           <button class="phase-btn advance" onclick="event.stopPropagation();moveToTodo('${p.id}')">未着手へ →</button>
           <button class="phase-btn advance" onclick="event.stopPropagation();moveToLeadReactivate('${p.id}')">リード活性化リストへ →</button>
-        </div>`;
+        </div>
+        ${renderCustomTasks(p)}`;
       }
       if (p.status === 'leadreactivate') {
         return `${renderLastContactField(p)}
