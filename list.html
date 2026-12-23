@@ -239,6 +239,25 @@
     .list-section-head span { font-size: .72rem; color: var(--muted); }
     .list-section.hold .list-section-head h2 { color: #8a6d2e; }
     .list-section.deleted .list-section-head h2 { color: var(--muted); }
+    .stage-board {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+    .stage-col {
+      background: rgba(250,247,242,.55);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      min-height: 180px;
+    }
+    .stage-col .person-grid { grid-template-columns: 1fr; }
+    .stage-col.list .list-section-head h2 { color: #8a6d2e; }
+    .stage-col.prospect .list-section-head h2 { color: var(--good); }
+    .stage-col.customer .list-section-head h2 { color: #3a6a9e; }
+    .person-card.customer { border-color: rgba(70,120,180,.45); }
+    .badge-customer { background: rgba(70,120,180,.14); color: #3a6a9e; }
     .person-actions {
       display: flex; flex-wrap: wrap; gap: 6px;
       padding-top: 2px;
@@ -409,6 +428,9 @@
     }
     .toast.show { display: block; }
 
+    @media (max-width: 980px) {
+      .stage-board { grid-template-columns: 1fr; }
+    }
     @media (max-width: 720px) {
       .def-grid, .form-grid { grid-template-columns: 1fr; }
       .log-add { grid-template-columns: 1fr 1fr; }
@@ -423,7 +445,7 @@
     <header>
       <div>
         <div class="logo">n<span>ARK</span></div>
-        <div class="logo-sub">リスト管理 · v8</div>
+        <div class="logo-sub">リスト管理 · v9</div>
       </div>
       <div class="header-right">
         <div class="header-links">
@@ -489,7 +511,29 @@
       </div>
     </div>
 
-    <div class="person-grid" id="personGrid"></div>
+    <div class="stage-board" id="stageBoard">
+      <div class="stage-col list" id="listSection">
+        <div class="list-section-head">
+          <h2>リスト</h2>
+          <span id="listCount"></span>
+        </div>
+        <div class="person-grid" id="listGrid"></div>
+      </div>
+      <div class="stage-col prospect" id="prospectSection">
+        <div class="list-section-head">
+          <h2>見込み客</h2>
+          <span id="prospectCount"></span>
+        </div>
+        <div class="person-grid" id="prospectGrid"></div>
+      </div>
+      <div class="stage-col customer" id="customerSection">
+        <div class="list-section-head">
+          <h2>既存客</h2>
+          <span id="customerCount"></span>
+        </div>
+        <div class="person-grid" id="customerGrid"></div>
+      </div>
+    </div>
 
     <div class="list-section hold" id="holdSection">
       <div class="list-section-head">
@@ -564,6 +608,7 @@
               <select id="fStatus">
                 <option value="list">リスト</option>
                 <option value="prospect">見込み客</option>
+                <option value="customer">既存客</option>
                 <option value="hold">保留</option>
                 <option value="deleted">削除</option>
               </select>
@@ -640,6 +685,7 @@
       { id: 'all', label: 'すべて' },
       { id: 'list', label: 'リスト' },
       { id: 'prospect', label: '見込み客' },
+      { id: 'customer', label: '既存客' },
       { id: 'medical', label: '医療系' },
       { id: 'general', label: '一般' },
       { id: 'due', label: '未連絡が長い' },
@@ -723,9 +769,24 @@
     function isParked(person) {
       return isHold(person) || isDeleted(person);
     }
+    function isExistingCustomer(person) {
+      if (!person || isParked(person)) return false;
+      return person.status === 'customer' || isDealing(person) || !!person.deliveredDate;
+    }
+    function stageOf(person) {
+      if (isDeleted(person)) return 'deleted';
+      if (isHold(person)) return 'hold';
+      if (isExistingCustomer(person)) return 'customer';
+      if (person && person.status === 'prospect') return 'prospect';
+      return 'list';
+    }
     function normalizePerson(p) {
       if (!p) return p;
       if (p.status === 'excluded') p.status = 'deleted';
+      if (!isParked(p) && (p.dealStatus === 'dealing' || p.deliveredDate) && p.status !== 'customer') {
+        if (!p.statusBeforePark) p.statusBeforePark = p.status === 'prospect' ? 'prospect' : 'list';
+        p.status = 'customer';
+      }
       return p;
     }
     function nextRemindDate(person) {
@@ -751,6 +812,7 @@
     }
     function statusBadge(status) {
       if (status === 'prospect') return '<span class="badge badge-prospect">見込み客</span>';
+      if (status === 'customer') return '<span class="badge badge-customer">既存客</span>';
       if (status === 'hold') return '<span class="badge badge-hold">保留</span>';
       if (status === 'deleted' || status === 'excluded') return '<span class="badge badge-deleted">削除</span>';
       return '<span class="badge badge-list">リスト</span>';
@@ -779,16 +841,19 @@
     function markDealing(id) {
       const p = findPerson(id);
       if (!p || isParked(p)) return;
+      if (p.status !== 'customer') p.statusBeforePark = p.status === 'prospect' ? 'prospect' : 'list';
+      p.status = 'customer';
       p.dealStatus = 'dealing';
       p.dealingStartedAt = todayStr();
       touchPerson(p);
       save();
       render();
-      toast(`「${p.name}」→ 取引中（納品まで連絡そろそろは出しません）`);
+      toast(`「${p.name}」→ 既存客（取引中。納品まで連絡そろそろは出しません）`);
     }
     function markDelivered(id) {
       const p = findPerson(id);
       if (!p) return;
+      p.status = 'customer';
       p.dealStatus = '';
       p.deliveredDate = todayStr();
       addPersonLog(p, 'delivered', '');
@@ -802,7 +867,7 @@
       const p = findPerson(id);
       if (!p || isDeleted(p)) return;
       if (!p.statusBeforePark || p.statusBeforePark === 'hold' || p.statusBeforePark === 'deleted') {
-        p.statusBeforePark = (p.status === 'prospect' || meetsProspect(p)) ? 'prospect' : 'list';
+        p.statusBeforePark = isExistingCustomer(p) ? 'customer' : ((p.status === 'prospect' || meetsProspect(p)) ? 'prospect' : 'list');
       }
       p.status = 'hold';
       p.dealStatus = '';
@@ -815,7 +880,7 @@
       const p = findPerson(id);
       if (!p || isDeleted(p)) return;
       if (p.status !== 'hold') {
-        p.statusBeforePark = (p.status === 'prospect' || meetsProspect(p)) ? 'prospect' : 'list';
+        p.statusBeforePark = isExistingCustomer(p) ? 'customer' : ((p.status === 'prospect' || meetsProspect(p)) ? 'prospect' : 'list');
       } else if (!p.statusBeforePark) {
         p.statusBeforePark = 'list';
       }
@@ -829,13 +894,16 @@
     function restorePerson(id) {
       const p = findPerson(id);
       if (!p || !isParked(p)) return;
-      const back = p.statusBeforePark === 'prospect' || meetsProspect(p) ? 'prospect' : 'list';
+      let back = 'list';
+      if (p.statusBeforePark === 'customer' || p.deliveredDate) back = 'customer';
+      else if (p.statusBeforePark === 'prospect' || meetsProspect(p)) back = 'prospect';
       p.status = back;
       p.dealStatus = '';
       touchPerson(p);
       save();
       render();
-      toast(`「${p.name}」→ ${back === 'prospect' ? '見込み客' : 'リスト'}に戻した`);
+      const backLabel = back === 'customer' ? '既存客' : (back === 'prospect' ? '見込み客' : 'リスト');
+      toast(`「${p.name}」→ ${backLabel}に戻した`);
     }
     window.markContacted = markContacted;
     window.markDealing = markDealing;
@@ -959,8 +1027,9 @@
       const today = todayStr();
       return sortPeople(state.people.filter(p => {
         if (isParked(p)) return false;
-        if (currentFilter === 'list' && p.status !== 'list') return false;
-        if (currentFilter === 'prospect' && p.status !== 'prospect') return false;
+        if (currentFilter === 'list' && stageOf(p) !== 'list') return false;
+        if (currentFilter === 'prospect' && stageOf(p) !== 'prospect') return false;
+        if (currentFilter === 'customer' && stageOf(p) !== 'customer') return false;
         if (currentFilter === 'medical' && p.mailAudience !== 'medical') return false;
         if (currentFilter === 'general' && p.mailAudience !== 'general') return false;
         if (currentFilter === 'due' && !isDue(p, today)) return false;
@@ -969,6 +1038,9 @@
         if (currentFilter === 'hold' || currentFilter === 'deleted') return false;
         return matchesSearch(p, q);
       }));
+    }
+    function stagePeople(kind) {
+      return filteredPeople().filter(p => stageOf(p) === kind);
     }
     function parkedPeople(kind) {
       const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
@@ -993,8 +1065,9 @@
     function renderStats() {
       const today = todayStr();
       const active = state.people.filter(p => !isParked(p));
-      const lists = active.filter(p => p.status === 'list').length;
-      const prospects = active.filter(p => p.status === 'prospect').length;
+      const lists = active.filter(p => stageOf(p) === 'list').length;
+      const prospects = active.filter(p => stageOf(p) === 'prospect').length;
+      const customers = active.filter(p => stageOf(p) === 'customer').length;
       const medical = active.filter(p => p.mailAudience === 'medical').length;
       const general = active.filter(p => p.mailAudience === 'general').length;
       const due = active.filter(p => isDue(p, today)).length;
@@ -1007,6 +1080,8 @@
         <div class="stat-chip"><span>リスト</span><strong>${lists}</strong></div>
         <div class="stat-divider"></div>
         <div class="stat-chip highlight"><span>見込み客</span><strong>${prospects}</strong></div>
+        <div class="stat-divider"></div>
+        <div class="stat-chip"><span>既存客</span><strong>${customers}</strong></div>
         <div class="stat-divider"></div>
         <div class="stat-chip"><span>取引中</span><strong>${dealing}</strong></div>
         <div class="stat-divider"></div>
@@ -1059,14 +1134,15 @@
         due ? 'due' : '',
         p.status === 'prospect' ? 'prospect' : '',
         dealing ? 'dealing' : '',
+        isExistingCustomer(p) ? 'customer' : '',
         hold ? 'hold' : '',
         deleted ? 'deleted' : '',
       ].filter(Boolean).join(' ');
       let actionBtns = '';
       if (deleted) {
-        actionBtns = `<button type="button" class="btn btn-sm" onclick="restorePerson('${p.id}')">リストに戻す</button>`;
+        actionBtns = `<button type="button" class="btn btn-sm" onclick="restorePerson('${p.id}')">戻す</button>`;
       } else if (hold) {
-        actionBtns = `<button type="button" class="btn btn-sm btn-primary" onclick="restorePerson('${p.id}')">リストに戻す</button>
+        actionBtns = `<button type="button" class="btn btn-sm btn-primary" onclick="restorePerson('${p.id}')">戻す</button>
             <button type="button" class="btn btn-sm btn-danger" onclick="markDeleted('${p.id}')">削除</button>`;
       } else {
         actionBtns = `${dealing ? '' : `<button type="button" class="btn btn-sm btn-primary" onclick="markContacted('${p.id}')">連絡した</button>`}
@@ -1090,7 +1166,7 @@
               <div class="person-meta">${esc([p.occupation, p.company].filter(Boolean).join(' · ') || '職業・会社未記入')}</div>
             </div>
             <div class="person-tags">
-              ${statusBadge(p.status)}
+              ${statusBadge(isExistingCustomer(p) ? 'customer' : p.status)}
               ${dealing ? '<span class="badge badge-dealing">取引中</span>' : ''}
               ${p.mailAudience === 'medical' ? '<span class="badge badge-medical">医療系</span>' : ''}
               ${p.mailAudience === 'general' ? '<span class="badge badge-general">一般</span>' : ''}
@@ -1122,22 +1198,30 @@
     }
     function render() {
       renderStats();
-      const showMain = currentFilter !== 'hold' && currentFilter !== 'deleted';
+      const showBoard = currentFilter !== 'hold' && currentFilter !== 'deleted';
+      const showList = showBoard && currentFilter !== 'prospect' && currentFilter !== 'customer' && currentFilter !== 'dealing';
+      const showProspect = showBoard && currentFilter !== 'list' && currentFilter !== 'customer' && currentFilter !== 'dealing';
+      const showCustomer = showBoard && currentFilter !== 'list' && currentFilter !== 'prospect';
       const showHold = currentFilter !== 'deleted';
       const showDeleted = currentFilter !== 'hold';
-      const mainSectionGrid = document.getElementById('personGrid');
-      const holdSection = document.getElementById('holdSection');
-      const deletedSection = document.getElementById('deletedSection');
-      mainSectionGrid.style.display = showMain ? '' : 'none';
-      holdSection.style.display = showHold ? '' : 'none';
-      deletedSection.style.display = showDeleted ? '' : 'none';
-      if (showMain) {
-        fillGrid(
-          mainSectionGrid,
-          filteredPeople(),
-          state.people.filter(p => !isParked(p)).length ? '条件に合う人がいません' : 'まだリストがありません。「+ 追加」から1人目を登録しましょう'
-        );
-      }
+      const board = document.getElementById('stageBoard');
+      board.style.display = showBoard ? '' : 'none';
+      const visibleCols = [showList, showProspect, showCustomer].filter(Boolean).length;
+      board.style.gridTemplateColumns = visibleCols === 1 ? '1fr' : '';
+      document.getElementById('listSection').style.display = showList ? '' : 'none';
+      document.getElementById('prospectSection').style.display = showProspect ? '' : 'none';
+      document.getElementById('customerSection').style.display = showCustomer ? '' : 'none';
+      document.getElementById('holdSection').style.display = showHold ? '' : 'none';
+      document.getElementById('deletedSection').style.display = showDeleted ? '' : 'none';
+      const listPeople = stagePeople('list');
+      const prospectPeople = stagePeople('prospect');
+      const customerPeople = stagePeople('customer');
+      document.getElementById('listCount').textContent = listPeople.length + '人';
+      document.getElementById('prospectCount').textContent = prospectPeople.length + '人';
+      document.getElementById('customerCount').textContent = customerPeople.length + '人';
+      if (showList) fillGrid(document.getElementById('listGrid'), listPeople, 'リストの人はいません');
+      if (showProspect) fillGrid(document.getElementById('prospectGrid'), prospectPeople, '見込み客はいません');
+      if (showCustomer) fillGrid(document.getElementById('customerGrid'), customerPeople, '既存客はいません');
       if (showHold) fillGrid(document.getElementById('holdGrid'), parkedPeople('hold'), '保留の人はいません');
       if (showDeleted) fillGrid(document.getElementById('deletedGrid'), parkedPeople('deleted'), '削除した人はいません');
     }
@@ -1323,6 +1407,9 @@
             ? existing.status
             : (meetsProspect(person) ? 'prospect' : 'list');
         }
+      }
+      if (person.status === 'customer' || person.dealStatus === 'dealing' || person.deliveredDate) {
+        person.status = person.status === 'hold' || person.status === 'deleted' ? person.status : 'customer';
       }
       if (meetsProspect(person) && person.status === 'list') person.status = 'prospect';
       if (existing) {
