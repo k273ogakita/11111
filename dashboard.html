@@ -1449,6 +1449,103 @@
       font-weight: 700;
       color: var(--red-dim);
     }
+    .today-agenda-panel {
+      background: linear-gradient(165deg, #fffdf8 0%, #f7efe4 100%);
+      border: 1px solid rgba(232,149,106,.45);
+      border-radius: var(--radius);
+      padding: 16px 18px 14px;
+      margin-bottom: 18px;
+    }
+    .today-agenda-kicker {
+      font-size: .68rem;
+      font-weight: 800;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--red-dim);
+    }
+    .today-agenda-title {
+      font-size: 1.08rem;
+      font-weight: 800;
+      margin: 4px 0 6px;
+      color: var(--text);
+    }
+    .today-agenda-meta {
+      font-size: .75rem;
+      color: var(--muted);
+      margin: 0 0 12px;
+    }
+    .today-agenda-group { margin-bottom: 12px; }
+    .today-agenda-group:last-child { margin-bottom: 0; }
+    .today-agenda-group-label {
+      font-size: .72rem;
+      font-weight: 800;
+      color: var(--red-dim);
+      margin-bottom: 6px;
+    }
+    .today-agenda-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .today-agenda-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      background: rgba(255,255,255,.82);
+      border: 1px solid rgba(232,149,106,.28);
+      border-radius: 8px;
+    }
+    .today-agenda-item.past { opacity: .72; }
+    .today-agenda-when {
+      flex: 0 0 auto;
+      min-width: 7.6em;
+      font-size: .78rem;
+      font-weight: 800;
+      color: var(--text);
+      line-height: 1.35;
+    }
+    .today-agenda-when span {
+      display: block;
+      font-size: .68rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .today-agenda-text {
+      flex: 1;
+      min-width: 0;
+      font-size: .92rem;
+      font-weight: 700;
+      line-height: 1.4;
+    }
+    .today-agenda-done-btn {
+      flex-shrink: 0;
+      padding: 6px 12px;
+      border-radius: 7px;
+      border: 1px solid var(--red);
+      background: var(--red);
+      color: #fff;
+      font-size: .78rem;
+      font-weight: 800;
+      cursor: pointer;
+      font-family: var(--font);
+    }
+    .today-agenda-done-btn:hover { background: var(--red-dim); border-color: var(--red-dim); }
+    .today-agenda-empty,
+    .today-agenda-note {
+      font-size: .82rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .today-agenda-progress {
+      margin-top: 10px;
+      font-size: .75rem;
+      font-weight: 700;
+      color: var(--red-dim);
+    }
     .task-item-reminder {
       background: rgba(232,149,106,.06);
       border: 1px solid rgba(232,149,106,.25);
@@ -3624,7 +3721,7 @@
     <header>
       <div>
         <div class="logo">n<span>ARK</span></div>
-        <div class="logo-sub">Business Dashboard · v235</div>
+        <div class="logo-sub">Business Dashboard · v236</div>
         <div class="header-page-links">
           <a class="btn" href="list.html">リスト管理</a>
           <a class="btn" href="funnel.html">営業ファネル</a>
@@ -3657,6 +3754,8 @@
     </div>
 
     <div class="notice-bar" id="noticeBar" style="display:none"></div>
+
+    <section class="today-agenda-panel" id="todayAgendaPanel"></section>
 
     <section class="growth-phase-panel" id="growthPhasePanel"></section>
 
@@ -5374,6 +5473,7 @@ nark.visual.media@gmail.com
         reviewTextSaved: {},
         monthlyGoals: {},
         morningStart: {},
+        scheduleDone: {},
         growthPhase: 1,
       };
     }
@@ -5998,6 +6098,8 @@ ${MAIL_FOOTER}`,
       if (!data.adExpenses) data.adExpenses = [];
       if (!data.opsExpenses) data.opsExpenses = [];
       if (!data.morningStart || typeof data.morningStart !== 'object') data.morningStart = {};
+      if (!data.scheduleDone || typeof data.scheduleDone !== 'object') data.scheduleDone = {};
+      pruneScheduleDone(data);
       const gp = Number(data.growthPhase);
       data.growthPhase = (gp >= 1 && gp <= 5) ? gp : 1;
       if (!data.bizTodos) data.bizTodos = [];
@@ -7200,6 +7302,7 @@ ${MAIL_FOOTER}`,
       }
       renderDateTime();
       renderNotices();
+      renderTodayAgenda();
       renderGrowthPhases();
       renderMorningStart();
       renderCompass();
@@ -7523,6 +7626,148 @@ ${MAIL_FOOTER}`,
       }
       return state.morningStart[key];
     }
+
+    const AGENDA_DAYS = 7;
+    const WEEKDAYS_JA = ['日','月','火','水','木','金','土'];
+
+    function pruneScheduleDone(data) {
+      const target = data || state;
+      if (!target.scheduleDone || typeof target.scheduleDone !== 'object') {
+        target.scheduleDone = {};
+        return;
+      }
+      const cutoff = new Date();
+      cutoff.setHours(0, 0, 0, 0);
+      cutoff.setDate(cutoff.getDate() - 14);
+      const cutoffStr = `${cutoff.getFullYear()}-${String(cutoff.getMonth()+1).padStart(2,'0')}-${String(cutoff.getDate()).padStart(2,'0')}`;
+      Object.keys(target.scheduleDone).forEach(key => {
+        const rec = target.scheduleDone[key];
+        const dateStr = rec && rec.date ? String(rec.date) : '';
+        if (!dateStr || dateStr < cutoffStr) delete target.scheduleDone[key];
+      });
+    }
+
+    function agendaDateOffset(days) {
+      const d = new Date();
+      d.setHours(0, 0, 0, 0);
+      d.setDate(d.getDate() + days);
+      return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    }
+
+    function agendaWeekdayLabel(dateStr) {
+      const d = new Date(dateStr + 'T00:00:00');
+      if (Number.isNaN(d.getTime())) return dateStr;
+      return `${WEEKDAYS_JA[d.getDay()]} ${d.getMonth()+1}/${d.getDate()}`;
+    }
+
+    function agendaEventKey(dateStr, ev) {
+      if (ev && ev.gcalId) return `gcal:${ev.gcalId}:${dateStr}`;
+      return `gcal:${dateStr}:${(ev && ev.label) || ''}`;
+    }
+
+    function isAgendaDone(key) {
+      return !!(state.scheduleDone && state.scheduleDone[key]);
+    }
+
+    function collectAgendaItems() {
+      const items = [];
+      const now = new Date();
+      for (let i = 0; i < AGENDA_DAYS; i++) {
+        const dateStr = agendaDateOffset(i);
+        const events = (gcalEventsByDate[dateStr] || []).slice();
+        events.sort((a, b) => String(a.gcalTime || '').localeCompare(String(b.gcalTime || '')));
+        events.forEach(ev => {
+          const key = agendaEventKey(dateStr, ev);
+          if (isAgendaDone(key)) return;
+          const time = ev.gcalTime || '';
+          let past = false;
+          if (i === 0 && time) {
+            const [hh, mm] = time.split(':').map(Number);
+            const start = new Date();
+            start.setHours(hh || 0, mm || 0, 0, 0);
+            past = start.getTime() < now.getTime();
+          }
+          items.push({
+            key,
+            dateStr,
+            dayOffset: i,
+            time,
+            summary: ev.gcalSummary || ev.label || '（無題）',
+            past,
+          });
+        });
+      }
+      return items;
+    }
+
+    function renderTodayAgenda() {
+      const el = document.getElementById('todayAgendaPanel');
+      if (!el) return;
+      if (!state.scheduleDone || typeof state.scheduleDone !== 'object') state.scheduleDone = {};
+
+      let body = '';
+      let progress = '';
+      if (!isGcalEnabled()) {
+        body = `<div class="today-agenda-note">Googleカレンダーと連携すると、ここに今日と近い予定が出ます。下のカレンダーから「Googleと連携」を押してください。</div>`;
+      } else if (!gcalLastFetchedAt && gcalFetchInFlight) {
+        body = `<div class="today-agenda-note">予定を読み込み中です。</div>`;
+      } else if (!gcalLastFetchedAt) {
+        body = `<div class="today-agenda-note">予定を読み込み中です。出ないときは、下のカレンダーの「更新」を押してください。</div>`;
+      } else {
+        const items = collectAgendaItems();
+        if (!items.length) {
+          body = `<div class="today-agenda-empty">今日から1週間、残っている予定はありません。</div>`;
+          progress = '近い予定は、全部済みです';
+        } else {
+          const groups = [
+            { offset: 0, label: '今日　' + agendaWeekdayLabel(agendaDateOffset(0)) },
+            { offset: 1, label: '明日　' + agendaWeekdayLabel(agendaDateOffset(1)) },
+            { offset: 2, label: 'このあと' },
+          ];
+          body = groups.map(group => {
+            const list = items.filter(item => group.offset < 2 ? item.dayOffset === group.offset : item.dayOffset >= 2);
+            if (!list.length) return '';
+            return `<div class="today-agenda-group">
+              <div class="today-agenda-group-label">${esc(group.label)}</div>
+              <ul class="today-agenda-list">
+                ${list.map(item => `
+                  <li class="today-agenda-item${item.past ? ' past' : ''}">
+                    <div class="today-agenda-when">
+                      ${esc(item.time || '終日')}
+                      <span>${esc(agendaWeekdayLabel(item.dateStr))}${item.past ? ' · 時間すぎ' : ''}</span>
+                    </div>
+                    <div class="today-agenda-text">${esc(item.summary)}</div>
+                    <button type="button" class="today-agenda-done-btn" onclick="markAgendaDone(decodeURIComponent('${encodeURIComponent(item.key)}'))">済み</button>
+                  </li>`).join('')}
+              </ul>
+            </div>`;
+          }).join('');
+          progress = `残り ${items.length}件`;
+        }
+      }
+
+      el.innerHTML = `
+        <div class="today-agenda-kicker">Schedule</div>
+        <div class="today-agenda-title">今日と近い予定</div>
+        <div class="today-agenda-meta">Googleカレンダーの予定です。済みを押すと、この一覧から消えます。カレンダー本体は変わりません。</div>
+        ${body}
+        ${progress ? `<div class="today-agenda-progress">${esc(progress)}</div>` : ''}
+      `;
+    }
+
+    function markAgendaDone(key) {
+      if (!key) return;
+      if (!state.scheduleDone || typeof state.scheduleDone !== 'object') state.scheduleDone = {};
+      const items = collectAgendaItems();
+      const found = items.find(item => item.key === key);
+      state.scheduleDone[key] = {
+        date: found ? found.dateStr : todayStr(),
+        at: Date.now(),
+      };
+      saveState();
+      toast('済みにしました');
+    }
+    window.markAgendaDone = markAgendaDone;
 
     function getGrowthPhase() {
       const n = Number(state.growthPhase);
@@ -13029,6 +13274,7 @@ ${MAIL_FOOTER}`,
       }
       setGcalStatus('Googleカレンダー未連携（実動予定はGoogle、締切・ルーティンはダッシュボード）', '');
       renderCalendar(false);
+      renderTodayAgenda();
       toast('Google連携を解除しました');
       closeGcalSetupModal();
     }
@@ -13147,6 +13393,12 @@ ${MAIL_FOOTER}`,
       // バッファ少し
       timeMin.setDate(timeMin.getDate() - 7);
       timeMax.setDate(timeMax.getDate() + 7);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const agendaEnd = new Date(today);
+      agendaEnd.setDate(agendaEnd.getDate() + 8);
+      if (today < timeMin) timeMin.setTime(today.getTime());
+      if (agendaEnd > timeMax) timeMax.setTime(agendaEnd.getTime());
       return { timeMin: timeMin.toISOString(), timeMax: timeMax.toISOString() };
     }
 
@@ -13225,6 +13477,9 @@ ${MAIL_FOOTER}`,
                   status: '',
                   isGcal: true,
                   gcalHtmlLink: ev.htmlLink || '',
+                  gcalId: ev.id || '',
+                  gcalTime: time,
+                  gcalSummary: summary,
                 });
                 count += 1;
                 calCount += 1;
@@ -13251,9 +13506,11 @@ ${MAIL_FOOTER}`,
             );
           }
           renderCalendar(false);
+          renderTodayAgenda();
         } catch (err) {
           console.warn('gcal fetch failed', err);
           setGcalStatus('Google取得に失敗: ' + (err && err.message ? err.message : err), 'err');
+          renderTodayAgenda();
         } finally {
           gcalFetchInFlight = null;
         }
@@ -13304,10 +13561,12 @@ ${MAIL_FOOTER}`,
     async function initGoogleCalendar() {
       if (!getGcalClientId()) {
         setGcalStatus('Googleカレンダー未連携 — 「設定」でクライアントIDを保存 →「Googleと連携」', '');
+        renderTodayAgenda();
         return;
       }
       if (!isGcalEnabled()) {
         setGcalStatus('クライアントID保存済み — 「Googleと連携」を押してください', '');
+        renderTodayAgenda();
         return;
       }
       setGcalStatus('Google連携の準備中…', '');
@@ -13321,6 +13580,7 @@ ${MAIL_FOOTER}`,
         await fetchGoogleCalendarEvents(false);
       } catch (err) {
         setGcalStatus('再連携が必要です — 「Googleと連携」を押してください', 'err');
+        renderTodayAgenda();
       }
     }
 
