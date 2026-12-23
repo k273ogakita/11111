@@ -158,7 +158,7 @@
     <header>
       <div>
         <div class="logo">n<span>ARK</span></div>
-        <div class="logo-sub">営業ファネル · v19</div>
+        <div class="logo-sub">営業ファネル · v20</div>
       </div>
       <div class="header-links">
         <a class="btn" href="dashboard.html">Dashboard</a>
@@ -175,7 +175,7 @@
     <div id="detail"></div>
   </div>
 
-  <script src="funnel-data.js?v=12"></script>
+  <script src="funnel-data.js?v=13"></script>
   <script>
     const DATA = window.FUNNEL_DATA;
     let currentId = DATA.products[0].id;
@@ -232,11 +232,37 @@
       }).join("");
     }
 
+    function niceMax(n) {
+      const v = Math.max(Number(n) || 0, 1);
+      const p = Math.pow(10, Math.floor(Math.log10(v)));
+      const m = v / p;
+      const nice = m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10;
+      return nice * p;
+    }
+
+    function axisYen(n) {
+      if (!n) return "0";
+      if (n >= 10000) {
+        const man = n / 10000;
+        return (Number.isInteger(man) ? man : man.toFixed(1)) + "万";
+      }
+      return String(Math.round(n));
+    }
+
+    function yAxis(max, padL, padT, innerH, formatTick) {
+      const ticks = [0, 0.5, 1];
+      return ticks.map((t) => {
+        const y = padT + innerH - t * innerH;
+        return `<line x1="${padL}" y1="${y}" x2="968" y2="${y}" stroke="#e6dfd4" stroke-width="1"></line>
+          <text x="${padL - 6}" y="${y + 3}" text-anchor="end" font-size="10" fill="#8c8278">${formatTick(max * t)}</text>`;
+      }).join("");
+    }
+
     function groupedMoneyChart(rows) {
-      const w = 980, h = 220, padL = 36, padB = 28, padT = 16;
+      const w = 980, h = 248, padL = 48, padB = 28, padT = 22;
       const innerW = w - padL - 12;
       const innerH = h - padT - padB;
-      const max = Math.max(...rows.flatMap((r) => [r.revenue, r.outsource, r.cost]), 1);
+      const max = niceMax(Math.max(...rows.flatMap((r) => [r.revenue, r.outsource, r.cost]), 1));
       const groupW = innerW / 12;
       const barW = Math.max(6, groupW / 4.2);
       const bars = rows.map((r, i) => {
@@ -251,9 +277,13 @@
           const y = padT + innerH - bh;
           return `<rect x="${x0 + it.dx - barW / 2}" y="${y}" width="${barW}" height="${bh}" rx="2" fill="${it.color}"></rect>`;
         }).join("");
-        return `${rects}<text x="${x0}" y="${h - 8}" text-anchor="middle" font-size="10" fill="#8c8278">${Number(r.ym.slice(5))}月</text>`;
+        const top = Math.max(r.revenue, r.outsource, r.cost);
+        const label = top
+          ? `<text x="${x0}" y="${padT + innerH - (top / max) * innerH - 4}" text-anchor="middle" font-size="9" fill="#3a3530">${axisYen(r.revenue || top)}</text>`
+          : "";
+        return `${rects}${label}<text x="${x0}" y="${h - 8}" text-anchor="middle" font-size="10" fill="#8c8278">${Number(r.ym.slice(5))}月</text>`;
       }).join("");
-      return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="月ごとの売上と費用">${bars}</svg>
+      return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="月ごとの売上と費用">${yAxis(max, padL, padT, innerH, axisYen)}${bars}</svg>
         <div class="legend">
           <span><i class="swatch" style="background:#e8956a"></i>売上</span>
           <span><i class="swatch" style="background:#8c8278"></i>経費</span>
@@ -262,20 +292,24 @@
     }
 
     function hoursChart(rows) {
-      const w = 980, h = 140, padL = 36, padB = 28, padT = 14;
+      const w = 980, h = 168, padL = 40, padB = 28, padT = 20;
       const innerW = w - padL - 12;
       const innerH = h - padT - padB;
-      const max = Math.max(...rows.map((r) => r.hours), 1);
+      const max = niceMax(Math.max(...rows.map((r) => r.hours), 1));
       const groupW = innerW / 12;
       const barW = Math.max(8, groupW / 2.4);
       const bars = rows.map((r, i) => {
         const x0 = padL + i * groupW + (groupW - barW) / 2;
         const bh = r.hours ? Math.max(3, (r.hours / max) * innerH) : 0;
         const y = padT + innerH - bh;
+        const label = r.hours
+          ? `<text x="${x0 + barW / 2}" y="${y - 4}" text-anchor="middle" font-size="10" fill="#3a3530">${fmt(r.hours)}</text>`
+          : "";
         return `<rect x="${x0}" y="${y}" width="${barW}" height="${bh}" rx="2" fill="#5b8f6a"></rect>
+          ${label}
           <text x="${x0 + barW / 2}" y="${h - 8}" text-anchor="middle" font-size="10" fill="#8c8278">${Number(r.ym.slice(5))}月</text>`;
       }).join("");
-      return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="月ごとの作業時間">${bars}</svg>`;
+      return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="月ごとの作業時間">${yAxis(max, padL, padT, innerH, (n) => (n ? fmt(n) : "0"))}${bars}</svg>`;
     }
 
     function renderDetail() {

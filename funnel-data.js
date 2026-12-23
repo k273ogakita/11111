@@ -1,7 +1,7 @@
 /* nARK 営業ファネル正本。数字が増えたらここを直して GitHub に上げる。 */
 window.FUNNEL_DATA = {
   updated: "2026-12-23",
-  version: 12,
+  version: 13,
 
   productGroups: [
     { id: "patient", title: "患者説明動画" },
@@ -144,6 +144,17 @@ window.FUNNEL_DATA = {
       status: "later",
       statusLabel: "まだ先",
       blurb: "BtoC。本人がレンタル機器を病院へ持っていく想定。まだだいぶ先。",
+    },
+    {
+      id: "other",
+      group: "later",
+      name: "その他",
+      short: "その他",
+      icon: "📦",
+      brand: "nARK",
+      status: "active",
+      statusLabel: "稼働中",
+      blurb: "どのサービスにも当てはまらない案件。勉強会の資料以外で、分類がまだ決まっていない売上もここに置く。",
     },
   ],
 
@@ -533,6 +544,29 @@ window.FUNNEL_DATA = {
       kind: "deal",
     },
   ],
+
+  /* ダッシュボード再読込のとき、ここにある完了案件は飛ばして新しいものだけ足す。 */
+  dashboardImport: {
+    lastImported: "2026-12-23",
+    keys: [
+      "チップオデッセイ上映会記録動画",
+      "michelange様 広告動画",
+      "おんださい Instagram投稿",
+      "甲佐町のやな場 Instagram投稿",
+      "沢工匠 ブランディング動画・広告動画",
+      "馬場眼科 手術後の生活・印刷データ",
+      "石田工務店 PV動画",
+      "倫理法人会 第1回 Instagram勉強会",
+      "馬場眼科 白内障手術説明動画",
+      "梅田だんらび 待合モニター動画",
+      "Premiere操作のアドバイス",
+      "がん研究会有明病院 リンチ症候群説明動画",
+      "正文堂 Instagram投稿",
+      "台湾映画祭 記録動画",
+      "下田理絵さん 動画制作アドバイス",
+      "中学吹奏楽演奏会 撮影",
+    ],
+  },
 
   experiments: [
     {
