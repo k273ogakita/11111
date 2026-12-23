@@ -3624,7 +3624,7 @@
     <header>
       <div>
         <div class="logo">n<span>ARK</span></div>
-        <div class="logo-sub">Business Dashboard · v234</div>
+        <div class="logo-sub">Business Dashboard · v235</div>
         <div class="header-page-links">
           <a class="btn" href="list.html">リスト管理</a>
           <a class="btn" href="funnel.html">営業ファネル</a>
@@ -3974,6 +3974,13 @@
           <option value="doc">資料制作</option>
         </select>
       </div>
+      <div class="form-group" id="videoScopeGroup" style="display:none">
+        <label>受け方</label>
+        <select id="projectVideoScope">
+          <option value="full">まるっと（元請け：MTG・企画〜編集まで）</option>
+          <option value="edit">編集だけ</option>
+        </select>
+      </div>
       <div class="form-group" id="workflowGroup">
         <label>フロー</label>
         <select id="projectWorkflow">
@@ -3986,23 +3993,7 @@
         <div class="form-hint">商談中・進行中カードをクリックするとチェックリストが開きます。商談フロー／制作フローはここで切替可</div>
       </div>
       <div id="funnelGroup">
-        <div class="form-row-2">
-          <div class="form-group">
-            <label>ファネルのサービス</label>
-            <select id="projectFunnelProduct">
-              <option value="">ファネルに出さない</option>
-              <option value="patient-nark">患者説明動画・全般（nARK）</option>
-              <option value="patient-nark-eye">眼科用患者説明動画（nARK）</option>
-              <option value="patient-wslink">患者説明動画（W's Link）</option>
-              <option value="video-produce">動画制作</option>
-              <option value="video-edit">動画編集</option>
-              <option value="video-shoot">動画撮影</option>
-              <option value="agri-video">農業×動画</option>
-              <option value="classroom-web">教室向けHP・MEO</option>
-              <option value="end-of-life">終活動画</option>
-              <option value="birth">出産動画</option>
-            </select>
-          </div>
+        <div>
           <div class="form-group">
             <label>どこから来たか</label>
             <select id="projectFunnelChannel">
@@ -4016,7 +4007,6 @@
             </select>
           </div>
         </div>
-        <div class="form-hint">サービスを選ぶと、営業ファネルの成約・金額に載ります。フォーム6000件のような営業の塊はファネル側です。</div>
       </div>
       <div class="form-group">
         <label>ステータス</label>
@@ -9711,6 +9701,7 @@ ${MAIL_FOOTER}`,
              ${p.created ? `<span>${p.created}</span>` : ''}`
           : `${p.client ? `<span>${esc(p.client)}</span>` : ''}
            <span class="card-tag${isVideoType(p.type) ? ' video' : ''}">${esc(typeLabel(p.type))}</span>
+           ${isVideoScopeType(p.type) && p.videoScope ? `<span class="card-tag">${p.videoScope === 'edit' ? '編集だけ' : 'まるっと'}</span>` : ''}
            ${isAdOpsType(p) ? `<span class="card-tag">${esc(formatOpsMonthLabel(getOpsMonth(p)))}</span>` : ''}
            ${p.created ? `<span>${p.created}</span>` : ''}`);
       const path = p.folder ? `<div class="card-path">${esc(p.folder)}</div>` : '';
@@ -10524,6 +10515,7 @@ ${MAIL_FOOTER}`,
       document.getElementById('typeGroup').style.display = isClient ? '' : 'none';
       const funnelGroup = document.getElementById('funnelGroup');
       if (funnelGroup) funnelGroup.style.display = isClient ? '' : 'none';
+      updateVideoScopeVisibility();
       document.getElementById('financeGroup').style.display = isClient ? '' : 'none';
       const followGroup = document.getElementById('followUpGroup');
       if (followGroup) followGroup.style.display = (isFunnel || isSns) ? 'none' : (isClient ? '' : 'none');
@@ -10560,7 +10552,20 @@ ${MAIL_FOOTER}`,
       return svc ? `${svc} · ${kindLabel}` : kindLabel;
     }
 
+    function isVideoScopeType(type) {
+      return isVideoType(type) && type !== 'shoot';
+    }
+
+    function updateVideoScopeVisibility() {
+      const group = document.getElementById('videoScopeGroup');
+      if (!group) return;
+      const cat = document.getElementById('projectCategory').value;
+      const type = document.getElementById('projectType').value;
+      group.style.display = (cat === 'client' && isVideoScopeType(type)) ? '' : 'none';
+    }
+
     function onProjectTypeChange() {
+      updateVideoScopeVisibility();
       updateWorkflowGroupVisibility();
       updateAdOpsGroupVisibility();
       updateDeadlineFieldsVisibility();
@@ -10876,7 +10881,7 @@ ${MAIL_FOOTER}`,
         document.getElementById('projectContractRoute').value = p.contractRoute || detectContractRoute(p);
         document.getElementById('projectFollowTiming').value = p.followUpTiming === '2week' ? '1month' : (p.followUpTiming || '1month');
         document.getElementById('projectAfterFollow').checked = needsAfterFollow(p);
-        document.getElementById('projectFunnelProduct').value = p.funnelProduct || '';
+        document.getElementById('projectVideoScope').value = p.videoScope === 'edit' ? 'edit' : 'full';
         document.getElementById('projectFunnelChannel').value = p.funnelChannel || 'referral';
         document.getElementById('projectOpsStartDate').value = p.opsStartDate || '';
         document.getElementById('projectOpsMonthDisplay').value = isAdOpsType(p)
@@ -10909,7 +10914,7 @@ ${MAIL_FOOTER}`,
         document.getElementById('projectContractRoute').value = 'directSupport';
         document.getElementById('projectFollowTiming').value = '1month';
         document.getElementById('projectAfterFollow').checked = false;
-        document.getElementById('projectFunnelProduct').value = '';
+        document.getElementById('projectVideoScope').value = 'full';
         document.getElementById('projectFunnelChannel').value = 'referral';
         document.getElementById('projectOpsStartDate').value = '';
         document.getElementById('projectOpsMonthDisplay').value = '';
@@ -10919,6 +10924,7 @@ ${MAIL_FOOTER}`,
       }
       if (document.getElementById('projectCategory').value !== 'funnel') onStatusChange();
       onContractRouteChange();
+      updateVideoScopeVisibility();
       updateWorkflowGroupVisibility();
       updateAdOpsGroupVisibility();
       updateDeadlineFieldsVisibility();
@@ -11028,8 +11034,11 @@ ${MAIL_FOOTER}`,
           ? 'none'
           : document.getElementById('projectFollowTiming').value;
         data.afterFollow = document.getElementById('projectAfterFollow').checked;
-        data.funnelProduct = document.getElementById('projectFunnelProduct').value;
+        data.funnelProduct = existing ? (existing.funnelProduct || '') : '';
         data.funnelChannel = document.getElementById('projectFunnelChannel').value || 'referral';
+        data.videoScope = isVideoScopeType(data.type)
+          ? (document.getElementById('projectVideoScope').value === 'edit' ? 'edit' : 'full')
+          : '';
         data.funnelService = '';
         data.funnelTarget = '';
         data.funnelKind = '';
@@ -11179,6 +11188,7 @@ ${MAIL_FOOTER}`,
         afterFollow: p.afterFollow !== undefined ? p.afterFollow : isAfterFollowEligible(p),
         funnelProduct: p.funnelProduct || '',
         funnelChannel: p.funnelChannel || 'referral',
+        videoScope: p.videoScope || '',
         funnelService: p.funnelService || '',
         funnelTarget: p.funnelTarget || '',
         funnelKind: p.funnelKind || (isFunnelBuildProject(p) ? 'form' : ''),
