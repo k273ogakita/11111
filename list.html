@@ -228,6 +228,17 @@
     .person-card.due { border-color: rgba(197,107,66,.55); box-shadow: 0 0 0 3px var(--poor-bg); }
     .person-card.prospect { border-color: rgba(91,143,106,.45); }
     .person-card.dealing { border-color: rgba(70,120,180,.45); }
+    .person-card.hold { border-color: rgba(196,161,90,.55); }
+    .person-card.deleted { opacity: .78; }
+    .list-section { margin-top: 28px; }
+    .list-section-head {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+      margin-bottom: 10px;
+    }
+    .list-section-head h2 { font-size: .92rem; font-weight: 800; }
+    .list-section-head span { font-size: .72rem; color: var(--muted); }
+    .list-section.hold .list-section-head h2 { color: #8a6d2e; }
+    .list-section.deleted .list-section-head h2 { color: var(--muted); }
     .person-actions {
       display: flex; flex-wrap: wrap; gap: 6px;
       padding-top: 2px;
@@ -244,6 +255,8 @@
     .badge-list { background: var(--ok-bg); color: #8a6d2e; }
     .badge-prospect { background: var(--good-bg); color: var(--good); }
     .badge-excluded { background: var(--surface-2); color: var(--muted); }
+    .badge-hold { background: var(--ok-bg); color: #8a6d2e; }
+    .badge-deleted { background: var(--surface-2); color: var(--muted); }
     .badge-due { background: var(--poor-bg); color: var(--poor); }
     .badge-dealing { background: rgba(70,120,180,.14); color: #3a6a9e; }
     .badge-soon { background: rgba(232,149,106,.18); color: var(--red-dim); }
@@ -410,7 +423,7 @@
     <header>
       <div>
         <div class="logo">n<span>ARK</span></div>
-        <div class="logo-sub">リスト管理 · v7</div>
+        <div class="logo-sub">リスト管理 · v8</div>
       </div>
       <div class="header-right">
         <div class="header-links">
@@ -477,6 +490,22 @@
     </div>
 
     <div class="person-grid" id="personGrid"></div>
+
+    <div class="list-section hold" id="holdSection">
+      <div class="list-section-head">
+        <h2>保留</h2>
+        <span>連絡するか迷っている人。連絡そろそろは出しません</span>
+      </div>
+      <div class="person-grid" id="holdGrid"></div>
+    </div>
+
+    <div class="list-section deleted" id="deletedSection">
+      <div class="list-section-head">
+        <h2>削除</h2>
+        <span>削除した人も、ここには残します</span>
+      </div>
+      <div class="person-grid" id="deletedGrid"></div>
+    </div>
   </div>
 
   <div class="modal-overlay" id="modalOverlay" onclick="overlayClick(event)">
@@ -535,7 +564,8 @@
               <select id="fStatus">
                 <option value="list">リスト</option>
                 <option value="prospect">見込み客</option>
-                <option value="excluded">除外</option>
+                <option value="hold">保留</option>
+                <option value="deleted">削除</option>
               </select>
             </div>
             <div class="field">
@@ -615,7 +645,8 @@
       { id: 'due', label: '未連絡が長い' },
       { id: 'dealing', label: '取引中' },
       { id: 'soon', label: '提案タイミング近い' },
-      { id: 'excluded', label: '除外' },
+      { id: 'hold', label: '保留' },
+      { id: 'deleted', label: '削除' },
     ];
     const MAIL_AUDIENCE_LABEL = { medical: '医療系', general: '一般' };
     const LOG_TYPE_LABEL = {
@@ -683,21 +714,35 @@
       if (delivered && (!last || delivered > last)) return delivered;
       return last;
     }
+    function isHold(person) {
+      return !!(person && person.status === 'hold');
+    }
+    function isDeleted(person) {
+      return !!(person && (person.status === 'deleted' || person.status === 'excluded'));
+    }
+    function isParked(person) {
+      return isHold(person) || isDeleted(person);
+    }
+    function normalizePerson(p) {
+      if (!p) return p;
+      if (p.status === 'excluded') p.status = 'deleted';
+      return p;
+    }
     function nextRemindDate(person) {
-      if (!person || person.status === 'excluded' || isDealing(person)) return '';
+      if (!person || isParked(person) || isDealing(person)) return '';
       const base = reminderBaseDate(person);
       if (!base) return '';
       return addDays(base, reminderDaysOf(person));
     }
     function isDue(person, today) {
-      if (!person || person.status === 'excluded' || isDealing(person)) return false;
+      if (!person || isParked(person) || isDealing(person)) return false;
       const last = reminderBaseDate(person);
       if (!last) return true;
       const days = daysBetween(last, today);
       return days != null && days >= reminderDaysOf(person);
     }
     function isSoon(person, today) {
-      if (!person.nextActionDate || person.status === 'excluded' || isDealing(person)) return false;
+      if (!person.nextActionDate || isParked(person) || isDealing(person)) return false;
       const d = daysBetween(today, person.nextActionDate);
       return d != null && d >= 0 && d <= 14;
     }
@@ -706,7 +751,8 @@
     }
     function statusBadge(status) {
       if (status === 'prospect') return '<span class="badge badge-prospect">見込み客</span>';
-      if (status === 'excluded') return '<span class="badge badge-excluded">除外</span>';
+      if (status === 'hold') return '<span class="badge badge-hold">保留</span>';
+      if (status === 'deleted' || status === 'excluded') return '<span class="badge badge-deleted">削除</span>';
       return '<span class="badge badge-list">リスト</span>';
     }
     function findPerson(id) {
@@ -722,7 +768,7 @@
     }
     function markContacted(id) {
       const p = findPerson(id);
-      if (!p || p.status === 'excluded') return;
+      if (!p || isParked(p)) return;
       addPersonLog(p, 'contact', '');
       touchPerson(p);
       save();
@@ -732,7 +778,7 @@
     }
     function markDealing(id) {
       const p = findPerson(id);
-      if (!p || p.status === 'excluded') return;
+      if (!p || isParked(p)) return;
       p.dealStatus = 'dealing';
       p.dealingStartedAt = todayStr();
       touchPerson(p);
@@ -752,9 +798,51 @@
       const next = nextRemindDate(p);
       toast(`「${p.name}」納品 — 次の連絡そろそろは ${next || reminderDaysOf(p) + '日後'}`);
     }
+    function markHold(id) {
+      const p = findPerson(id);
+      if (!p || isDeleted(p)) return;
+      if (!p.statusBeforePark || p.statusBeforePark === 'hold' || p.statusBeforePark === 'deleted') {
+        p.statusBeforePark = (p.status === 'prospect' || meetsProspect(p)) ? 'prospect' : 'list';
+      }
+      p.status = 'hold';
+      p.dealStatus = '';
+      touchPerson(p);
+      save();
+      render();
+      toast(`「${p.name}」→ 保留`);
+    }
+    function markDeleted(id) {
+      const p = findPerson(id);
+      if (!p || isDeleted(p)) return;
+      if (p.status !== 'hold') {
+        p.statusBeforePark = (p.status === 'prospect' || meetsProspect(p)) ? 'prospect' : 'list';
+      } else if (!p.statusBeforePark) {
+        p.statusBeforePark = 'list';
+      }
+      p.status = 'deleted';
+      p.dealStatus = '';
+      touchPerson(p);
+      save();
+      render();
+      toast(`「${p.name}」→ 削除の欄へ`);
+    }
+    function restorePerson(id) {
+      const p = findPerson(id);
+      if (!p || !isParked(p)) return;
+      const back = p.statusBeforePark === 'prospect' || meetsProspect(p) ? 'prospect' : 'list';
+      p.status = back;
+      p.dealStatus = '';
+      touchPerson(p);
+      save();
+      render();
+      toast(`「${p.name}」→ ${back === 'prospect' ? '見込み客' : 'リスト'}に戻した`);
+    }
     window.markContacted = markContacted;
     window.markDealing = markDealing;
     window.markDelivered = markDelivered;
+    window.markHold = markHold;
+    window.markDeleted = markDeleted;
+    window.restorePerson = restorePerson;
     function trustStageOf(p) {
       const n = Number(p && p.trustStage);
       if (!n || n < 1) return 1;
@@ -816,7 +904,7 @@
       const localPeople = (local && Array.isArray(local.people)) ? local.people : [];
       if (fromFile.length || localPeople.length) {
         state = {
-          people: mergePeople(fromFile, localPeople),
+          people: mergePeople(fromFile, localPeople).map(normalizePerson),
           version: (local && local.version) || (window.LIST_DATA && window.LIST_DATA.version) || 1,
         };
       }
@@ -849,30 +937,46 @@
       document.getElementById('defChevron').textContent = box.classList.contains('open') ? '閉じる ▴' : '開く ▾';
     }
 
-    function filteredPeople() {
-      const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+    function personHaystack(p) {
+      return [p.name, p.company, p.occupation, p.personType, p.org, p.metWhere, p.hobbies, p.family, p.concerns, p.challenges, p.potential, p.contact, p.proposalTiming, p.reaction, trustLabel(trustStageOf(p)), MAIL_AUDIENCE_LABEL[p.mailAudience] || '']
+        .join(' ').toLowerCase();
+    }
+    function matchesSearch(p, q) {
+      if (!q) return true;
+      return personHaystack(p).includes(q);
+    }
+    function sortPeople(list) {
       const today = todayStr();
-      return state.people.filter(p => {
-        if (currentFilter === 'list' && p.status !== 'list') return false;
-        if (currentFilter === 'prospect' && p.status !== 'prospect') return false;
-        if (currentFilter === 'medical' && p.mailAudience !== 'medical') return false;
-        if (currentFilter === 'general' && p.mailAudience !== 'general') return false;
-        if (currentFilter === 'excluded' && p.status !== 'excluded') return false;
-        if (currentFilter === 'due' && !isDue(p, today)) return false;
-        if (currentFilter === 'dealing' && !isDealing(p)) return false;
-        if (currentFilter === 'soon' && !isSoon(p, today)) return false;
-        if ((currentFilter === 'all' || currentFilter === 'medical' || currentFilter === 'general') && p.status === 'excluded') return false;
-        if (!q) return true;
-        const hay = [p.name, p.company, p.occupation, p.personType, p.org, p.metWhere, p.hobbies, p.family, p.concerns, p.challenges, p.potential, p.contact, p.proposalTiming, p.reaction, trustLabel(trustStageOf(p)), MAIL_AUDIENCE_LABEL[p.mailAudience] || '']
-          .join(' ').toLowerCase();
-        return hay.includes(q);
-      }).sort((a, b) => {
-        const today = todayStr();
+      return list.slice().sort((a, b) => {
         const da = isDue(a, today) ? 0 : 1;
         const db = isDue(b, today) ? 0 : 1;
         if (da !== db) return da - db;
         return (lastLogDate(b) || '').localeCompare(lastLogDate(a) || '');
       });
+    }
+    function filteredPeople() {
+      const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const today = todayStr();
+      return sortPeople(state.people.filter(p => {
+        if (isParked(p)) return false;
+        if (currentFilter === 'list' && p.status !== 'list') return false;
+        if (currentFilter === 'prospect' && p.status !== 'prospect') return false;
+        if (currentFilter === 'medical' && p.mailAudience !== 'medical') return false;
+        if (currentFilter === 'general' && p.mailAudience !== 'general') return false;
+        if (currentFilter === 'due' && !isDue(p, today)) return false;
+        if (currentFilter === 'dealing' && !isDealing(p)) return false;
+        if (currentFilter === 'soon' && !isSoon(p, today)) return false;
+        if (currentFilter === 'hold' || currentFilter === 'deleted') return false;
+        return matchesSearch(p, q);
+      }));
+    }
+    function parkedPeople(kind) {
+      const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      return sortPeople(state.people.filter(p => {
+        if (kind === 'hold' && !isHold(p)) return false;
+        if (kind === 'deleted' && !isDeleted(p)) return false;
+        return matchesSearch(p, q);
+      }));
     }
 
     function renderFilters() {
@@ -888,13 +992,15 @@
 
     function renderStats() {
       const today = todayStr();
-      const active = state.people.filter(p => p.status !== 'excluded');
+      const active = state.people.filter(p => !isParked(p));
       const lists = active.filter(p => p.status === 'list').length;
       const prospects = active.filter(p => p.status === 'prospect').length;
       const medical = active.filter(p => p.mailAudience === 'medical').length;
       const general = active.filter(p => p.mailAudience === 'general').length;
       const due = active.filter(p => isDue(p, today)).length;
       const dealing = active.filter(p => isDealing(p)).length;
+      const hold = state.people.filter(p => isHold(p)).length;
+      const deleted = state.people.filter(p => isDeleted(p)).length;
       const month = today.slice(0, 7);
       const soonMonth = active.filter(p => p.nextActionDate && p.nextActionDate.startsWith(month)).length;
       document.getElementById('stats').innerHTML = `
@@ -904,6 +1010,10 @@
         <div class="stat-divider"></div>
         <div class="stat-chip"><span>取引中</span><strong>${dealing}</strong></div>
         <div class="stat-divider"></div>
+        <div class="stat-chip"><span>保留</span><strong>${hold}</strong></div>
+        <div class="stat-divider"></div>
+        <div class="stat-chip"><span>削除</span><strong>${deleted}</strong></div>
+        <div class="stat-divider"></div>
         <div class="stat-chip"><span>医療系</span><strong>${medical}</strong></div>
         <div class="stat-divider"></div>
         <div class="stat-chip"><span>一般</span><strong>${general}</strong></div>
@@ -912,7 +1022,7 @@
         <div class="stat-divider"></div>
         <div class="stat-chip"><span>今月アクション予定</span><strong>${soonMonth}</strong></div>
         <div class="stat-divider"></div>
-        <div class="stat-chip"><span>合計（除外除く）</span><strong>${active.length}</strong></div>
+        <div class="stat-chip"><span>合計（保留・削除除く）</span><strong>${active.length}</strong></div>
       `;
 
       const duePeople = active.filter(p => isDue(p, today));
@@ -934,38 +1044,46 @@
       }).join('');
     }
 
-    function render() {
-      renderStats();
-      const people = filteredPeople();
-      const today = todayStr();
-      const grid = document.getElementById('personGrid');
-      if (!people.length) {
-        grid.innerHTML = `<div class="empty">${state.people.length ? '条件に合う人がいません' : 'まだリストがありません。「+ 追加」から1人目を登録しましょう'}</div>`;
-        return;
-      }
-      grid.innerHTML = people.map(p => {
-        const last = reminderBaseDate(p);
-        const due = isDue(p, today);
-        const soon = isSoon(p, today);
-        const dealing = isDealing(p);
-        const days = last ? daysBetween(last, today) : null;
-        const next = nextRemindDate(p);
-        const snippet = p.challenges || p.concerns || p.potential || p.proposalTiming || '';
-        const trust = trustStageOf(p);
-        const cls = [
-          due ? 'due' : '',
-          p.status === 'prospect' ? 'prospect' : '',
-          dealing ? 'dealing' : '',
-        ].filter(Boolean).join(' ');
-        const actions = p.status === 'excluded' ? '' : `<div class="person-actions" onclick="event.stopPropagation()">
-            ${dealing ? '' : `<button type="button" class="btn btn-sm btn-primary" onclick="markContacted('${p.id}')">連絡した</button>`}
+    function personCardHtml(p, today) {
+      const last = reminderBaseDate(p);
+      const due = isDue(p, today);
+      const soon = isSoon(p, today);
+      const dealing = isDealing(p);
+      const hold = isHold(p);
+      const deleted = isDeleted(p);
+      const days = last ? daysBetween(last, today) : null;
+      const next = nextRemindDate(p);
+      const snippet = p.challenges || p.concerns || p.potential || p.proposalTiming || '';
+      const trust = trustStageOf(p);
+      const cls = [
+        due ? 'due' : '',
+        p.status === 'prospect' ? 'prospect' : '',
+        dealing ? 'dealing' : '',
+        hold ? 'hold' : '',
+        deleted ? 'deleted' : '',
+      ].filter(Boolean).join(' ');
+      let actionBtns = '';
+      if (deleted) {
+        actionBtns = `<button type="button" class="btn btn-sm" onclick="restorePerson('${p.id}')">リストに戻す</button>`;
+      } else if (hold) {
+        actionBtns = `<button type="button" class="btn btn-sm btn-primary" onclick="restorePerson('${p.id}')">リストに戻す</button>
+            <button type="button" class="btn btn-sm btn-danger" onclick="markDeleted('${p.id}')">削除</button>`;
+      } else {
+        actionBtns = `${dealing ? '' : `<button type="button" class="btn btn-sm btn-primary" onclick="markContacted('${p.id}')">連絡した</button>`}
             ${dealing ? '' : `<button type="button" class="btn btn-sm" onclick="markDealing('${p.id}')">取引中</button>`}
             ${dealing ? `<button type="button" class="btn btn-sm btn-primary" onclick="markDelivered('${p.id}')">納品</button>` : ''}
-          </div>`;
-        const footRight = dealing
-          ? '納品するまで連絡そろそろは出しません'
-          : (next ? '次の連絡そろそろ ' + next : (p.nextActionDate ? '次: ' + p.nextActionDate : '次アクション未設定'));
-        return `<div class="person-card ${cls}" onclick="openModal('${p.id}')">
+            <button type="button" class="btn btn-sm" onclick="markHold('${p.id}')">保留</button>
+            <button type="button" class="btn btn-sm btn-danger" onclick="markDeleted('${p.id}')">削除</button>`;
+      }
+      const actions = `<div class="person-actions" onclick="event.stopPropagation()">${actionBtns}</div>`;
+      const footRight = deleted
+        ? '削除の欄に残しています'
+        : (hold
+          ? '連絡するか保留中'
+          : (dealing
+            ? '納品するまで連絡そろそろは出しません'
+            : (next ? '次の連絡そろそろ ' + next : (p.nextActionDate ? '次: ' + p.nextActionDate : '次アクション未設定'))));
+      return `<div class="person-card ${cls}" onclick="openModal('${p.id}')">
           <div class="person-top">
             <div>
               <div class="person-name">${esc(p.name)}</div>
@@ -993,7 +1111,35 @@
             <span>${esc(footRight)}</span>
           </div>
         </div>`;
-      }).join('');
+    }
+    function fillGrid(el, people, emptyText) {
+      if (!people.length) {
+        el.innerHTML = `<div class="empty">${emptyText}</div>`;
+        return;
+      }
+      const today = todayStr();
+      el.innerHTML = people.map(p => personCardHtml(p, today)).join('');
+    }
+    function render() {
+      renderStats();
+      const showMain = currentFilter !== 'hold' && currentFilter !== 'deleted';
+      const showHold = currentFilter !== 'deleted';
+      const showDeleted = currentFilter !== 'hold';
+      const mainSectionGrid = document.getElementById('personGrid');
+      const holdSection = document.getElementById('holdSection');
+      const deletedSection = document.getElementById('deletedSection');
+      mainSectionGrid.style.display = showMain ? '' : 'none';
+      holdSection.style.display = showHold ? '' : 'none';
+      deletedSection.style.display = showDeleted ? '' : 'none';
+      if (showMain) {
+        fillGrid(
+          mainSectionGrid,
+          filteredPeople(),
+          state.people.filter(p => !isParked(p)).length ? '条件に合う人がいません' : 'まだリストがありません。「+ 追加」から1人目を登録しましょう'
+        );
+      }
+      if (showHold) fillGrid(document.getElementById('holdGrid'), parkedPeople('hold'), '保留の人はいません');
+      if (showDeleted) fillGrid(document.getElementById('deletedGrid'), parkedPeople('deleted'), '削除した人はいません');
     }
 
     function blankForm() {
@@ -1035,7 +1181,7 @@
       document.getElementById('fConcerns').value = p.concerns || '';
       document.getElementById('fChallenges').value = p.challenges || '';
       document.getElementById('fPotential').value = p.potential || '';
-      document.getElementById('fStatus').value = p.status || 'list';
+      document.getElementById('fStatus').value = (p.status === 'excluded' ? 'deleted' : (p.status || 'list'));
       document.getElementById('fMailAudience').value = p.mailAudience || '';
       document.getElementById('fReminderDays').value = String(p.reminderDays || 30);
       document.getElementById('fKeepAsList').checked = p.keepAsList !== false;
@@ -1152,6 +1298,7 @@
         potential: document.getElementById('fPotential').value.trim(),
         trustStage: trustStageOf({ trustStage: document.getElementById('fTrustStage').value }),
         status: document.getElementById('fStatus').value,
+        statusBeforePark: existing ? (existing.statusBeforePark || '') : '',
         mailAudience: document.getElementById('fMailAudience').value || '',
         reminderDays: Number(document.getElementById('fReminderDays').value) || 30,
         keepAsList: document.getElementById('fKeepAsList').checked,
@@ -1168,7 +1315,15 @@
         createdAt: existing ? existing.createdAt : todayStr(),
         updatedAt: todayStr(),
       };
-      if (person.status === 'excluded') person.dealStatus = '';
+      if (person.status === 'excluded') person.status = 'deleted';
+      if (isParked(person)) {
+        person.dealStatus = '';
+        if (!person.statusBeforePark) {
+          person.statusBeforePark = (existing && (existing.status === 'prospect' || existing.status === 'list'))
+            ? existing.status
+            : (meetsProspect(person) ? 'prospect' : 'list');
+        }
+      }
       if (meetsProspect(person) && person.status === 'list') person.status = 'prospect';
       if (existing) {
         state.people = state.people.map(p => p.id === id ? person : p);
@@ -1185,12 +1340,8 @@
       const id = document.getElementById('editId').value;
       const p = state.people.find(x => x.id === id);
       if (!p) return;
-      if (!confirm(`「${p.name}」を削除しますか？`)) return;
-      state.people = state.people.filter(x => x.id !== id);
-      save();
       closeModal();
-      render();
-      toast('削除しました');
+      markDeleted(id);
     }
 
     function exportJson() {
