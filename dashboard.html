@@ -3656,7 +3656,7 @@
     <header>
       <div>
         <div class="logo">n<span>ARK</span></div>
-        <div class="logo-sub">Business Dashboard · v239</div>
+        <div class="logo-sub">Business Dashboard · v240</div>
         <div class="header-page-links">
           <a class="btn" href="list.html">リスト管理</a>
           <a class="btn" href="funnel.html">営業ファネル</a>
@@ -8684,6 +8684,23 @@ ${MAIL_FOOTER}`,
       persistStateQuiet();
     }
 
+    const LIST_CONTACT_SEED = 'list-contact';
+    const LIST_CONTACT_TEXT = 'リストに連絡する';
+
+    /** 毎月第2週に「リストに連絡する」目標を1回だけ入れる（削除後は再投入しない） */
+    function ensureWeek2ListContactGoal(weekKey) {
+      if (!weekKey || !isSecondWeekOfMonth(weekKey)) return;
+      ensureWeeklyGoals(state);
+      const seedKey = weekKey + ':' + LIST_CONTACT_SEED;
+      if (state.weeklyGoalSeeded[seedKey]) return;
+      const goals = state.weeklyGoals[weekKey] || (state.weeklyGoals[weekKey] = []);
+      if (!goals.some(g => g.seed === LIST_CONTACT_SEED || g.text === LIST_CONTACT_TEXT)) {
+        goals.push({ id: uid(), text: LIST_CONTACT_TEXT, done: false, seed: LIST_CONTACT_SEED, steps: [] });
+      }
+      state.weeklyGoalSeeded[seedKey] = true;
+      persistStateQuiet();
+    }
+
     const PDCA_REVIEW_SEED = 'pdca-review';
     const PDCA_REVIEW_TEXT = 'PDCAの振り返りを実施する';
 
@@ -8766,6 +8783,7 @@ ${MAIL_FOOTER}`,
       ensureWeeklyGoals(state);
       if (!Array.isArray(state.weeklyGoals[weekKey])) state.weeklyGoals[weekKey] = [];
       ensureWeek2MedicalBriefingGoal(weekKey);
+      ensureWeek2ListContactGoal(weekKey);
       ensureWeeklyPdcaGoal(weekKey);
       return state.weeklyGoals[weekKey];
     }
