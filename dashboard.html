@@ -3656,7 +3656,7 @@
     <header>
       <div>
         <div class="logo">n<span>ARK</span></div>
-        <div class="logo-sub">Business Dashboard · v238</div>
+        <div class="logo-sub">Business Dashboard · v239</div>
         <div class="header-page-links">
           <a class="btn" href="list.html">リスト管理</a>
           <a class="btn" href="funnel.html">営業ファネル</a>
@@ -7792,7 +7792,8 @@ ${MAIL_FOOTER}`,
         isEditorOutsourceEnabled(p) &&
         p.editorDraftDueDate &&
         p.editorDraftDueDate <= today &&
-        (p.status === 'doing' || p.status === 'todo')
+        (p.status === 'doing' || p.status === 'todo') &&
+        !isEditorDraftReceived(p)
       );
       const projectDeadlines = [];
       state.projects.forEach(p => {
@@ -10358,6 +10359,7 @@ ${MAIL_FOOTER}`,
         if (!isEditorOutsourceEnabled(p)) return;
         if (!p.editorDraftDueDate || p.editorDraftDueDate > today) return;
         if (p.status !== 'doing' && p.status !== 'todo') return;
+        if (isEditorDraftReceived(p)) return;
         entries.push({ kind: 'editorDraft', item: p, date: p.editorDraftDueDate });
       });
       state.projects.forEach(p => {
@@ -10534,6 +10536,7 @@ ${MAIL_FOOTER}`,
           <span class="task-category 未完了">${overdue ? '未完了' : '今日'}</span>
           <span class="task-category 依頼">編集者初稿</span>
           <span class="task-text">${esc(t.client || t.name)} — 編集者からの初稿提出（${formatDateJa(t.editorDraftDueDate)}）</span>
+          <button type="button" class="btn btn-ghost" onclick="markEditorDraftReceived('${t.id}')">受け取った</button>
           <button type="button" class="btn btn-ghost" onclick="openChecklist('${t.id}')">チェックリスト</button>
         </div>`;
         }
@@ -12721,6 +12724,25 @@ ${MAIL_FOOTER}`,
       if (dateVal) toast(`初稿提出日を ${formatDateJa(dateVal)} に設定（カレンダーに表示）`);
     }
     window.setEditorDraftDueDate = setEditorDraftDueDate;
+
+    const EDITOR_DRAFT_RECEIVED_STEP_ID = 401;
+
+    function isEditorDraftReceived(p) {
+      const wfKey = getWorkflowKey(p);
+      if (!wfKey) return false;
+      return !!getProjectChecklist(p, wfKey)[EDITOR_DRAFT_RECEIVED_STEP_ID];
+    }
+
+    function markEditorDraftReceived(id) {
+      const p = state.projects.find(x => x.id === id);
+      if (!p) return;
+      const wfKey = getWorkflowKey(p);
+      if (!wfKey) return;
+      getProjectChecklist(p, wfKey)[EDITOR_DRAFT_RECEIVED_STEP_ID] = true;
+      saveState();
+      toast(`「${p.client || p.name}」初稿を受け取り済みにしました`);
+    }
+    window.markEditorDraftReceived = markEditorDraftReceived;
 
     function markEditorDeadlineStep(p, checked) {
       const wfKey = getWorkflowKey(p);
