@@ -162,7 +162,7 @@
     <header>
       <div>
         <div class="logo">n<span>ARK</span></div>
-        <div class="logo-sub">営業ファネル · v22</div>
+        <div class="logo-sub">営業ファネル · v23</div>
       </div>
       <div class="header-links">
         <a class="btn" href="dashboard.html">Dashboard</a>
@@ -446,20 +446,20 @@
           <div class="panel rank">${rankHtml}</div>
         </section>
         <section class="section">
-          <div class="section-title">月ごとの収益</div>
-          <div class="panel table-wrap">
-            <table>
-              <thead><tr><th>月</th><th>案件</th><th>収益</th></tr></thead>
-              <tbody>${monthTable}</tbody>
-            </table>
-          </div>
-        </section>
-        <section class="section">
           <div class="section-title">今年の案件</div>
           <div class="panel table-wrap">
             <table>
               <thead><tr><th>日付</th><th>種類</th><th>案件</th><th>収益</th></tr></thead>
               <tbody>${dealRows}</tbody>
+            </table>
+          </div>
+        </section>
+        <section class="section">
+          <div class="section-title">月ごとの収益</div>
+          <div class="panel table-wrap">
+            <table>
+              <thead><tr><th>月</th><th>案件</th><th>収益</th></tr></thead>
+              <tbody>${monthTable}</tbody>
             </table>
           </div>
         </section>
@@ -537,25 +537,6 @@
         </section>
 
         <section class="section">
-          <div class="section-title">月ごとの表</div>
-          <div class="panel table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>月</th>
-                  <th>売上</th>
-                  <th>経費</th>
-                  <th>営業・広告</th>
-                  <th>時間</th>
-                  <th>成約</th>
-                </tr>
-              </thead>
-              <tbody>${monthTable}</tbody>
-            </table>
-          </div>
-        </section>
-
-        <section class="section">
           <div class="section-title">どの施策で取れたか</div>
           <div class="panel table-wrap">
             <table>
@@ -596,6 +577,25 @@
             </table>
           </div>
           <p class="note">${product.blurb}</p>
+        </section>
+
+        <section class="section">
+          <div class="section-title">月ごとの表</div>
+          <div class="panel table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>月</th>
+                  <th>売上</th>
+                  <th>経費</th>
+                  <th>営業・広告</th>
+                  <th>時間</th>
+                  <th>成約</th>
+                </tr>
+              </thead>
+              <tbody>${monthTable}</tbody>
+            </table>
+          </div>
         </section>
       `;
     }
