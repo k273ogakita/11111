@@ -162,7 +162,7 @@
     <header>
       <div>
         <div class="logo">n<span>ARK</span></div>
-        <div class="logo-sub">営業ファネル · v21</div>
+        <div class="logo-sub">営業ファネル · v22</div>
       </div>
       <div class="header-links">
         <a class="btn" href="dashboard.html">Dashboard</a>
@@ -179,7 +179,7 @@
     <div id="detail"></div>
   </div>
 
-  <script src="funnel-data.js?v=15"></script>
+  <script src="funnel-data.js?v=16"></script>
   <script>
     const DATA = window.FUNNEL_DATA;
     let currentId = DATA.products[0].id;
@@ -250,7 +250,7 @@
       const allBtn = `<button class="icon-btn ${currentId === "all" ? "active" : ""}" onclick="selectProduct('all')" title="全部">
           <span class="ico">📊</span>
           <span class="nm">全部</span>
-          <span class="sub">売上だけ</span>
+          <span class="sub">収益だけ</span>
         </button>`;
       el.innerHTML = allBtn + DATA.products.map((p) => {
         const active = p.id === currentId ? "active" : "";
@@ -342,15 +342,19 @@
       return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="月ごとの作業時間">${yAxis(max, padL, padT, innerH, (n) => (n ? fmt(n) : "0"))}${bars}</svg>`;
     }
 
+    function dealProfit(c) {
+      return num(c, "revenue") - num(c, "outsource");
+    }
+
     function allMonthlyRows(year) {
       return monthsOfYear(year).map((ym) => {
-        const rows = (DATA.campaigns || []).filter((c) => monthOf(c) === ym && num(c, "revenue") > 0);
+        const rows = (DATA.campaigns || []).filter((c) => monthOf(c) === ym && (num(c, "revenue") > 0 || num(c, "outsource") > 0));
         const byProduct = {};
         rows.forEach((c) => {
-          byProduct[c.productId] = (byProduct[c.productId] || 0) + num(c, "revenue");
+          byProduct[c.productId] = (byProduct[c.productId] || 0) + dealProfit(c);
         });
-        const revenue = rows.reduce((s, c) => s + num(c, "revenue"), 0);
-        return { ym, revenue, byProduct, rows };
+        const profit = rows.reduce((s, c) => s + dealProfit(c), 0);
+        return { ym, profit, byProduct, rows };
       });
     }
 
@@ -358,7 +362,7 @@
       const w = 980, h = 280, padL = 48, padB = 28, padT = 46;
       const innerW = w - padL - 12;
       const innerH = h - padT - padB;
-      const max = niceMax(Math.max(...rows.map((r) => r.revenue), 1));
+      const max = niceMax(Math.max(...rows.map((r) => r.profit), 1));
       const groupW = innerW / 12;
       const barW = Math.max(14, groupW / 2.2);
       const bars = rows.map((r, i) => {
@@ -366,7 +370,7 @@
         let y = padT + innerH;
         const segs = DATA.products.map((p) => {
           const v = r.byProduct[p.id] || 0;
-          if (!v) return "";
+          if (v <= 0) return "";
           const bh = Math.max(3, (v / max) * innerH);
           y -= bh;
           return `<rect x="${x0}" y="${y}" width="${barW}" height="${bh}" fill="${PRODUCT_COLORS[p.id] || "#e8956a"}"></rect>`;
@@ -375,39 +379,39 @@
         const iconText = icons.length
           ? `<text x="${x0 + barW / 2}" y="${Math.max(14, y - 16)}" text-anchor="middle" font-size="12">${icons.join("")}</text>`
           : "";
-        const amount = r.revenue
-          ? `<text x="${x0 + barW / 2}" y="${Math.max(28, y - 4)}" text-anchor="middle" font-size="9" fill="#3a3530">${axisYen(r.revenue)}</text>`
+        const amount = r.profit
+          ? `<text x="${x0 + barW / 2}" y="${Math.max(28, y - 4)}" text-anchor="middle" font-size="9" fill="#3a3530">${axisYen(r.profit)}</text>`
           : "";
         return `${segs}${iconText}${amount}<text x="${x0 + barW / 2}" y="${h - 8}" text-anchor="middle" font-size="10" fill="#8c8278">${Number(r.ym.slice(5))}月</text>`;
       }).join("");
-      return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="月ごとの売上">${yAxis(max, padL, padT, innerH, axisYen)}${bars}</svg>
+      return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="月ごとの収益">${yAxis(max, padL, padT, innerH, axisYen)}${bars}</svg>
         <div class="legend">${DATA.products.filter((p) => rows.some((r) => r.byProduct[p.id])).map((p) => `<span><i class="swatch" style="background:${PRODUCT_COLORS[p.id] || "#e8956a"}"></i>${p.icon} ${p.short}</span>`).join("")}</div>`;
     }
 
     function renderAllDetail() {
       const months = allMonthlyRows(currentYear);
-      const yearRevenue = months.reduce((s, m) => s + m.revenue, 0);
+      const yearProfit = months.reduce((s, m) => s + m.profit, 0);
       const ranks = DATA.products.map((p) => {
-        const revenue = months.reduce((s, m) => s + (m.byProduct[p.id] || 0), 0);
-        return { p, revenue };
-      }).filter((x) => x.revenue > 0).sort((a, b) => b.revenue - a.revenue);
-      const top = ranks[0] ? ranks[0].revenue : 1;
+        const profit = months.reduce((s, m) => s + (m.byProduct[p.id] || 0), 0);
+        return { p, profit };
+      }).filter((x) => x.profit > 0).sort((a, b) => b.profit - a.profit);
+      const top = ranks[0] ? ranks[0].profit : 1;
       const rankHtml = ranks.length
         ? ranks.map((x) => `<div class="rank-row">
             <span>${x.p.icon}</span>
             <div>
               <div>${x.p.short}</div>
-              <div class="rank-bar"><span style="width:${Math.max(6, (x.revenue / top) * 100)}%"></span></div>
+              <div class="rank-bar"><span style="width:${Math.max(6, (x.profit / top) * 100)}%"></span></div>
             </div>
-            <b>${fmtYen(x.revenue)}</b>
+            <b>${fmtYen(x.profit)}</b>
           </div>`).join("")
-        : `<p class="empty">この年の売上はまだありません</p>`;
+        : `<p class="empty">この年の収益はまだありません</p>`;
       const monthTable = months.map((m) => {
         const icons = DATA.products.filter((p) => m.byProduct[p.id]).map((p) => p.icon).join(" ");
         return `<tr>
           <td>${Number(m.ym.slice(5))}月</td>
           <td>${icons || "—"}</td>
-          <td>${fmtYen(m.revenue)}</td>
+          <td>${fmtYen(m.profit)}</td>
         </tr>`;
       }).join("");
       const deals = (DATA.campaigns || [])
@@ -421,31 +425,31 @@
               <td>${c.date || "—"}</td>
               <td>${p ? p.icon + " " + p.short : "—"}</td>
               <td>${c.title}</td>
-              <td>${fmtYen(num(c, "revenue"))}</td>
+              <td>${fmtYen(dealProfit(c))}</td>
             </tr>`;
           }).join("")
         : `<tr><td colspan="4" class="empty">まだ成約なし</td></tr>`;
       const years = [2025, 2026, 2027];
       document.getElementById("detail").innerHTML = `
         <section class="section">
-          <div class="section-title">📊 全部 · 売上</div>
+          <div class="section-title">📊 全部 · 収益</div>
           <div class="year-row">
             ${years.map((y) => `<button class="year-btn ${y === currentYear ? "active" : ""}" onclick="selectYear(${y})">${y}年</button>`).join("")}
           </div>
           <div class="panel">
             ${allRevenueChart(months)}
-            <p class="note">${currentYear}年の売上合計　${fmtYen(yearRevenue)}。全体では売上だけを出しています。</p>
+            <p class="note">${currentYear}年の収益合計　${fmtYen(yearProfit)}。収益は売上から変動費を引いた額です。</p>
           </div>
         </section>
         <section class="section">
-          <div class="section-title">今年、売上が多かったもの</div>
+          <div class="section-title">今年、収益が多かったもの</div>
           <div class="panel rank">${rankHtml}</div>
         </section>
         <section class="section">
-          <div class="section-title">月ごとの売上</div>
+          <div class="section-title">月ごとの収益</div>
           <div class="panel table-wrap">
             <table>
-              <thead><tr><th>月</th><th>案件</th><th>売上</th></tr></thead>
+              <thead><tr><th>月</th><th>案件</th><th>収益</th></tr></thead>
               <tbody>${monthTable}</tbody>
             </table>
           </div>
@@ -454,7 +458,7 @@
           <div class="section-title">今年の案件</div>
           <div class="panel table-wrap">
             <table>
-              <thead><tr><th>日付</th><th>種類</th><th>案件</th><th>売上</th></tr></thead>
+              <thead><tr><th>日付</th><th>種類</th><th>案件</th><th>収益</th></tr></thead>
               <tbody>${dealRows}</tbody>
             </table>
           </div>

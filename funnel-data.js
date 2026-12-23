@@ -1,7 +1,7 @@
 /* nARK 営業ファネル正本。数字が増えたらここを直して GitHub に上げる。 */
 window.FUNNEL_DATA = {
   updated: "2026-12-23",
-  version: 15,
+  version: 16,
 
   productGroups: [
     { id: "patient", title: "患者説明動画" },
@@ -154,7 +154,7 @@ window.FUNNEL_DATA = {
       brand: "nARK",
       status: "active",
       statusLabel: "稼働中",
-      blurb: "どのサービスにも当てはまらない案件。勉強会の資料以外で、分類がまだ決まっていない売上もここに置く。",
+      blurb: "勉強会の収入など、ほかのサービスに入らない案件。",
     },
   ],
 
@@ -450,7 +450,7 @@ window.FUNNEL_DATA = {
     {
       id: "2026-07-28-deal-rinri-study",
       date: "2026-07-28",
-      productId: "instagram-ops",
+      productId: "other",
       channelId: "referral",
       title: "倫理法人会 第1回 Instagram勉強会",
       target: "倫理法人会",
