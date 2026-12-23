@@ -197,6 +197,15 @@
       font-size: .72rem; font-weight: 600; cursor: pointer; font-family: var(--font); color: var(--text);
     }
     .remind-pill:hover { border-color: var(--poor); }
+    .remind-item {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 6px 4px 10px; border-radius: 999px;
+      background: var(--surface); border: 1px solid rgba(197,107,66,.25);
+    }
+    .remind-item .remind-name {
+      font-size: .72rem; font-weight: 600; cursor: pointer; font-family: var(--font);
+      color: var(--text); background: none; border: 0; padding: 0;
+    }
 
     .person-grid {
       display: grid;
@@ -218,6 +227,11 @@
     .person-card:hover { border-color: var(--red); }
     .person-card.due { border-color: rgba(197,107,66,.55); box-shadow: 0 0 0 3px var(--poor-bg); }
     .person-card.prospect { border-color: rgba(91,143,106,.45); }
+    .person-card.dealing { border-color: rgba(70,120,180,.45); }
+    .person-actions {
+      display: flex; flex-wrap: wrap; gap: 6px;
+      padding-top: 2px;
+    }
     .person-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
     .person-name { font-size: 1.02rem; font-weight: 700; line-height: 1.25; }
     .person-meta { font-size: .75rem; color: var(--muted); }
@@ -231,6 +245,7 @@
     .badge-prospect { background: var(--good-bg); color: var(--good); }
     .badge-excluded { background: var(--surface-2); color: var(--muted); }
     .badge-due { background: var(--poor-bg); color: var(--poor); }
+    .badge-dealing { background: rgba(70,120,180,.14); color: #3a6a9e; }
     .badge-soon { background: rgba(232,149,106,.18); color: var(--red-dim); }
     .badge-org { background: var(--surface-2); color: var(--text); }
     .badge-trust { background: rgba(91,143,106,.14); color: var(--good); }
@@ -395,7 +410,7 @@
     <header>
       <div>
         <div class="logo">n<span>ARK</span></div>
-        <div class="logo-sub">リスト管理 · v6</div>
+        <div class="logo-sub">リスト管理 · v7</div>
       </div>
       <div class="header-right">
         <div class="header-links">
@@ -449,7 +464,7 @@
     <div class="stats" id="stats"></div>
 
     <div class="remind-banner" id="remindBanner">
-      <strong>そろそろ連絡</strong> — 最終連絡からリマインド日数を過ぎた人です。
+      <strong>そろそろ連絡</strong> — 最終連絡（または納品）から、設定したリマインド日数を過ぎた人です。連絡したら「連絡した」を押してください。
       <div class="remind-list" id="remindList"></div>
     </div>
 
@@ -538,6 +553,7 @@
                 <option value="60">60日ごと</option>
                 <option value="90">90日ごと</option>
               </select>
+              <p class="hint">「連絡した」「納品」のあと、この日数でまた「連絡そろそろ」が出ます。取引中は出しません。</p>
             </div>
             <div class="field full">
               <div class="check-list">
@@ -566,6 +582,7 @@
               <option value="consulted">相談された</option>
               <option value="proposed">提案した</option>
               <option value="meeting">商談した</option>
+              <option value="delivered">納品した</option>
             </select>
             <textarea id="logContent" placeholder="内容・反応"></textarea>
             <button type="button" class="btn btn-sm" onclick="addLogDraft()">追記</button>
@@ -596,6 +613,7 @@
       { id: 'medical', label: '医療系' },
       { id: 'general', label: '一般' },
       { id: 'due', label: '未連絡が長い' },
+      { id: 'dealing', label: '取引中' },
       { id: 'soon', label: '提案タイミング近い' },
       { id: 'excluded', label: '除外' },
     ];
@@ -607,6 +625,7 @@
       consulted: '相談された',
       proposed: '提案した',
       meeting: '商談した',
+      delivered: '納品した',
     };
     const TRUST_STAGES = [
       { n: 1, title: '認知', desc: 'この人誰だろう — 相手が自分を知っている（リスト登録時点でだいたいクリア）' },
@@ -641,21 +660,44 @@
       const db = new Date(b + 'T00:00:00');
       return Math.floor((db - da) / 86400000);
     }
+    function addDays(dateStr, days) {
+      if (!dateStr) return '';
+      const d = new Date(dateStr + 'T00:00:00');
+      d.setDate(d.getDate() + Number(days || 0));
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
     function lastLogDate(person) {
       const logs = person.logs || [];
       if (!logs.length) return person.createdAt || '';
       return logs.map(l => l.date).filter(Boolean).sort().slice(-1)[0] || person.createdAt || '';
     }
-    function isDue(person, today) {
-      if (person.status === 'excluded') return false;
+    function isDealing(person) {
+      return !!(person && person.dealStatus === 'dealing');
+    }
+    function reminderDaysOf(person) {
+      return Number(person && person.reminderDays) || 30;
+    }
+    function reminderBaseDate(person) {
       const last = lastLogDate(person);
+      const delivered = person && person.deliveredDate ? person.deliveredDate : '';
+      if (delivered && (!last || delivered > last)) return delivered;
+      return last;
+    }
+    function nextRemindDate(person) {
+      if (!person || person.status === 'excluded' || isDealing(person)) return '';
+      const base = reminderBaseDate(person);
+      if (!base) return '';
+      return addDays(base, reminderDaysOf(person));
+    }
+    function isDue(person, today) {
+      if (!person || person.status === 'excluded' || isDealing(person)) return false;
+      const last = reminderBaseDate(person);
       if (!last) return true;
       const days = daysBetween(last, today);
-      const rem = Number(person.reminderDays) || 30;
-      return days != null && days >= rem;
+      return days != null && days >= reminderDaysOf(person);
     }
     function isSoon(person, today) {
-      if (!person.nextActionDate || person.status === 'excluded') return false;
+      if (!person.nextActionDate || person.status === 'excluded' || isDealing(person)) return false;
       const d = daysBetween(today, person.nextActionDate);
       return d != null && d >= 0 && d <= 14;
     }
@@ -667,6 +709,52 @@
       if (status === 'excluded') return '<span class="badge badge-excluded">除外</span>';
       return '<span class="badge badge-list">リスト</span>';
     }
+    function findPerson(id) {
+      return state.people.find(x => x.id === id);
+    }
+    function touchPerson(p) {
+      p.updatedAt = todayStr();
+    }
+    function addPersonLog(p, type, content) {
+      if (!Array.isArray(p.logs)) p.logs = [];
+      p.logs.push({ id: uid(), date: todayStr(), type, content: content || '' });
+      p.logs.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    }
+    function markContacted(id) {
+      const p = findPerson(id);
+      if (!p || p.status === 'excluded') return;
+      addPersonLog(p, 'contact', '');
+      touchPerson(p);
+      save();
+      render();
+      const next = nextRemindDate(p);
+      toast(`「${p.name}」に連絡した — 次は ${next || 'リマインド日'}`);
+    }
+    function markDealing(id) {
+      const p = findPerson(id);
+      if (!p || p.status === 'excluded') return;
+      p.dealStatus = 'dealing';
+      p.dealingStartedAt = todayStr();
+      touchPerson(p);
+      save();
+      render();
+      toast(`「${p.name}」→ 取引中（納品まで連絡そろそろは出しません）`);
+    }
+    function markDelivered(id) {
+      const p = findPerson(id);
+      if (!p) return;
+      p.dealStatus = '';
+      p.deliveredDate = todayStr();
+      addPersonLog(p, 'delivered', '');
+      touchPerson(p);
+      save();
+      render();
+      const next = nextRemindDate(p);
+      toast(`「${p.name}」納品 — 次の連絡そろそろは ${next || reminderDaysOf(p) + '日後'}`);
+    }
+    window.markContacted = markContacted;
+    window.markDealing = markDealing;
+    window.markDelivered = markDelivered;
     function trustStageOf(p) {
       const n = Number(p && p.trustStage);
       if (!n || n < 1) return 1;
@@ -771,6 +859,7 @@
         if (currentFilter === 'general' && p.mailAudience !== 'general') return false;
         if (currentFilter === 'excluded' && p.status !== 'excluded') return false;
         if (currentFilter === 'due' && !isDue(p, today)) return false;
+        if (currentFilter === 'dealing' && !isDealing(p)) return false;
         if (currentFilter === 'soon' && !isSoon(p, today)) return false;
         if ((currentFilter === 'all' || currentFilter === 'medical' || currentFilter === 'general') && p.status === 'excluded') return false;
         if (!q) return true;
@@ -805,12 +894,15 @@
       const medical = active.filter(p => p.mailAudience === 'medical').length;
       const general = active.filter(p => p.mailAudience === 'general').length;
       const due = active.filter(p => isDue(p, today)).length;
+      const dealing = active.filter(p => isDealing(p)).length;
       const month = today.slice(0, 7);
       const soonMonth = active.filter(p => p.nextActionDate && p.nextActionDate.startsWith(month)).length;
       document.getElementById('stats').innerHTML = `
         <div class="stat-chip"><span>リスト</span><strong>${lists}</strong></div>
         <div class="stat-divider"></div>
         <div class="stat-chip highlight"><span>見込み客</span><strong>${prospects}</strong></div>
+        <div class="stat-divider"></div>
+        <div class="stat-chip"><span>取引中</span><strong>${dealing}</strong></div>
         <div class="stat-divider"></div>
         <div class="stat-chip"><span>医療系</span><strong>${medical}</strong></div>
         <div class="stat-divider"></div>
@@ -833,9 +925,12 @@
       }
       banner.classList.add('show');
       list.innerHTML = duePeople.slice(0, 12).map(p => {
-        const last = lastLogDate(p);
+        const last = reminderBaseDate(p);
         const days = last ? daysBetween(last, today) : null;
-        return `<button type="button" class="remind-pill" onclick="openModal('${p.id}')">${esc(p.name)}${days != null ? ` · ${days}日` : ''}</button>`;
+        return `<div class="remind-item">
+          <button type="button" class="remind-name" onclick="openModal('${p.id}')">${esc(p.name)}${days != null ? ` · ${days}日` : ''}</button>
+          <button type="button" class="btn btn-sm btn-primary" onclick="markContacted('${p.id}')">連絡した</button>
+        </div>`;
       }).join('');
     }
 
@@ -849,17 +944,28 @@
         return;
       }
       grid.innerHTML = people.map(p => {
-        const last = lastLogDate(p);
+        const last = reminderBaseDate(p);
         const due = isDue(p, today);
         const soon = isSoon(p, today);
+        const dealing = isDealing(p);
         const days = last ? daysBetween(last, today) : null;
+        const next = nextRemindDate(p);
         const snippet = p.challenges || p.concerns || p.potential || p.proposalTiming || '';
         const trust = trustStageOf(p);
         const cls = [
           due ? 'due' : '',
           p.status === 'prospect' ? 'prospect' : '',
+          dealing ? 'dealing' : '',
         ].filter(Boolean).join(' ');
-        return `<button type="button" class="person-card ${cls}" onclick="openModal('${p.id}')">
+        const actions = p.status === 'excluded' ? '' : `<div class="person-actions" onclick="event.stopPropagation()">
+            ${dealing ? '' : `<button type="button" class="btn btn-sm btn-primary" onclick="markContacted('${p.id}')">連絡した</button>`}
+            ${dealing ? '' : `<button type="button" class="btn btn-sm" onclick="markDealing('${p.id}')">取引中</button>`}
+            ${dealing ? `<button type="button" class="btn btn-sm btn-primary" onclick="markDelivered('${p.id}')">納品</button>` : ''}
+          </div>`;
+        const footRight = dealing
+          ? '納品するまで連絡そろそろは出しません'
+          : (next ? '次の連絡そろそろ ' + next : (p.nextActionDate ? '次: ' + p.nextActionDate : '次アクション未設定'));
+        return `<div class="person-card ${cls}" onclick="openModal('${p.id}')">
           <div class="person-top">
             <div>
               <div class="person-name">${esc(p.name)}</div>
@@ -867,6 +973,7 @@
             </div>
             <div class="person-tags">
               ${statusBadge(p.status)}
+              ${dealing ? '<span class="badge badge-dealing">取引中</span>' : ''}
               ${p.mailAudience === 'medical' ? '<span class="badge badge-medical">医療系</span>' : ''}
               ${p.mailAudience === 'general' ? '<span class="badge badge-general">一般</span>' : ''}
               ${p.org ? `<span class="badge badge-org">${esc(p.org)}</span>` : ''}
@@ -880,11 +987,12 @@
             ${p.metWhere ? `<span>出会い: ${esc(p.metWhere)}</span>` : ''}
           </div>
           ${snippet ? `<div class="person-snippet">${esc(snippet)}</div>` : ''}
+          ${actions}
           <div class="person-foot">
-            <span>最終連絡 ${esc(last || '—')}${days != null ? `（${days}日前）` : ''}</span>
-            <span>${p.nextActionDate ? '次: ' + esc(p.nextActionDate) : '次アクション未設定'}</span>
+            <span>${dealing ? '取引開始 ' + esc(p.dealingStartedAt || '—') : `最終連絡 ${esc(last || '—')}${days != null ? `（${days}日前）` : ''}`}</span>
+            <span>${esc(footRight)}</span>
           </div>
-        </button>`;
+        </div>`;
       }).join('');
     }
 
@@ -1054,9 +1162,13 @@
         proposalTiming: document.getElementById('fProposalTiming').value.trim(),
         nextActionDate: document.getElementById('fNextAction').value,
         logs: logDraft.slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')),
+        dealStatus: existing ? (existing.dealStatus || '') : '',
+        dealingStartedAt: existing ? (existing.dealingStartedAt || '') : '',
+        deliveredDate: existing ? (existing.deliveredDate || '') : '',
         createdAt: existing ? existing.createdAt : todayStr(),
         updatedAt: todayStr(),
       };
+      if (person.status === 'excluded') person.dealStatus = '';
       if (meetsProspect(person) && person.status === 'list') person.status = 'prospect';
       if (existing) {
         state.people = state.people.map(p => p.id === id ? person : p);
