@@ -1,7 +1,7 @@
 /* nARK 営業ファネル正本。数字が増えたらここを直して GitHub に上げる。 */
 window.FUNNEL_DATA = {
   updated: "2026-12-23",
-  version: 13,
+  version: 14,
 
   productGroups: [
     { id: "patient", title: "患者説明動画" },
