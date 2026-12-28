@@ -3731,7 +3731,7 @@
     <header>
       <div>
         <div class="logo">n<span>ARK</span></div>
-        <div class="logo-sub">Business Dashboard · v245</div>
+        <div class="logo-sub">Business Dashboard · v246</div>
         <div class="header-page-links">
           <a class="btn" href="list.html">リスト管理</a>
           <a class="btn" href="funnel.html">営業ファネル</a>
@@ -5596,6 +5596,7 @@ nark.visual.media@gmail.com
         nextMonthWeeklyGoalsSet: false,
         funnelReviewDone: false,
         effortlessReviewDone: false,
+        networkingEventsListed: false,
       };
     }
 
@@ -6355,7 +6356,7 @@ ${MAIL_FOOTER}`,
 
     function reviewHasContent(r) {
       if (!r || typeof r !== 'object') return false;
-      if (r.nextMonthWeeklyGoalsSet || r.funnelReviewDone || r.effortlessReviewDone) return true;
+      if (r.nextMonthWeeklyGoalsSet || r.funnelReviewDone || r.effortlessReviewDone || r.networkingEventsListed) return true;
       return ['wentWell', 'wentWellWhy', 'wentWellNext', 'wentPoor', 'wentPoorWhy', 'wentPoorNext', 'directionStatus', 'directionNote', 'directionGap']
         .some(function(k) { return String(r[k] || '').trim(); });
     }
@@ -6405,6 +6406,10 @@ ${MAIL_FOOTER}`,
         '## エフォートレス思考を振り返る',
         '',
         r.effortlessReviewDone ? '✓ 振り返った' : '□ 未完了',
+        '',
+        '## 再来月の前半までの交流会の予定を入れる',
+        '',
+        r.networkingEventsListed ? '✓ 入れた' : '□ 未完了',
         '',
       ].join('\n');
     }
@@ -6470,6 +6475,8 @@ ${MAIL_FOOTER}`,
         reviewDocxParagraph(r.funnelReviewDone ? '✓ 振り返った' : '□ 未完了'),
         reviewDocxParagraph('エフォートレス思考を振り返る', { bold: true, heading: true }),
         reviewDocxParagraph(r.effortlessReviewDone ? '✓ 振り返った' : '□ 未完了'),
+        reviewDocxParagraph('再来月の前半までの交流会の予定を入れる', { bold: true, heading: true }),
+        reviewDocxParagraph(r.networkingEventsListed ? '✓ 入れた' : '□ 未完了'),
       ].join('');
 
       const documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -8542,6 +8549,11 @@ ${MAIL_FOOTER}`,
     }
     window.setReviewEffortlessReview = setReviewEffortlessReview;
 
+    function setReviewNetworkingEvents(checked) {
+      setReviewCheck('networkingEventsListed', checked);
+    }
+    window.setReviewNetworkingEvents = setReviewNetworkingEvents;
+
     function shiftReviewMonth(delta) {
       reviewMonthOffset += delta;
       renderCompass();
@@ -8794,7 +8806,12 @@ ${MAIL_FOOTER}`,
                    onchange="setReviewEffortlessReview(this.checked)">
             <span>エフォートレス思考を振り返る</span>
           </label>
-          <div class="review-check-hint">月末の振り返りで、来月の週次目標・ファネル・エフォートレス思考までやったらチェック</div>
+          <label class="review-check-line${r.networkingEventsListed ? ' done' : ''}" data-review-check="networkingEventsListed" style="margin-top:8px">
+            <input type="checkbox" ${r.networkingEventsListed ? 'checked' : ''}
+                   onchange="setReviewNetworkingEvents(this.checked)">
+            <span>再来月の前半までの交流会の予定を入れる</span>
+          </label>
+          <div class="review-check-hint">月末の振り返りで、来月の週次目標・ファネル・エフォートレス思考・再来月前半までの交流会までやったらチェック</div>
         </div>
         <div class="review-text-out" id="reviewTextOut"${lastGeneratedReviewText && lastGeneratedReviewMonth === monthKey ? '' : ' hidden'}>
           <div class="review-text-out-head">
