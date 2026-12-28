@@ -6140,6 +6140,55 @@ ${MAIL_FOOTER}`,
     const undoStack = [];
     const UNDO_STACK_MAX = 50;
 
+    function ledgerSyncPayload() {
+      return {
+        projects: (state.projects || []).map(p => ({
+          name: p.name || '',
+          status: p.status || '',
+        })),
+      };
+    }
+
+    function projectBecameDone(prevRaw) {
+      let prev = {};
+      try { prev = prevRaw ? JSON.parse(prevRaw) : {}; } catch (_) { prev = {}; }
+      const prevStatus = {};
+      (prev.projects || []).forEach(p => { if (p && p.id) prevStatus[p.id] = p.status; });
+      return (state.projects || []).some(p => p && p.status === 'done' && prevStatus[p.id] !== 'done');
+    }
+
+    function downloadLedgerSyncPayload(payload) {
+      const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'nARK_ledger_sync.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+
+    async function syncLedgerPaidFromDashboard() {
+      const payload = ledgerSyncPayload();
+      if (location.protocol === 'https:') {
+        downloadLedgerSyncPayload(payload);
+        return;
+      }
+      try {
+        const res = await fetch('http://127.0.0.1:8879/mark-paid', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!data || !data.ok) throw new Error('sync failed');
+        const paid = (data.results || []).filter(r => r.result === 'paid').map(r => r.file);
+        if (paid.length) toast('台帳を入金済みにしました');
+      } catch (_) {
+        downloadLedgerSyncPayload(payload);
+      }
+    }
+
     function saveState() {
       const current = localStorage.getItem(STORAGE_KEY);
       if (current) {
@@ -6150,11 +6199,14 @@ ${MAIL_FOOTER}`,
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       scheduleAutoSaveToFolder();
       render();
+      if (projectBecameDone(current)) syncLedgerPaidFromDashboard();
     }
 
     function persistStateQuiet() {
+      const current = localStorage.getItem(STORAGE_KEY);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       scheduleAutoSaveToFolder();
+      if (projectBecameDone(current)) syncLedgerPaidFromDashboard();
     }
 
     function undoLastAction() {
