@@ -3656,7 +3656,7 @@
     <header>
       <div>
         <div class="logo">n<span>ARK</span></div>
-        <div class="logo-sub">Business Dashboard · v240</div>
+        <div class="logo-sub">Business Dashboard · v241</div>
         <div class="header-page-links">
           <a class="btn" href="list.html">リスト管理</a>
           <a class="btn" href="funnel.html">営業ファネル</a>
@@ -8718,6 +8718,33 @@ ${MAIL_FOOTER}`,
       persistStateQuiet();
     }
 
+    const SNS_UPDATE_SEED = 'sns-update';
+    const SNS_UPDATE_TEXT = 'SNS更新';
+    const SNS_UPDATE_STEPS = ['インスタ更新', 'スレッズ更新'];
+
+    /** 今週以降の毎週に「SNS更新」目標と到達目標を1回だけ入れる（削除後は再投入しない） */
+    function ensureWeeklySnsGoal(weekKey) {
+      if (!weekKey || weekKey < weekStartKey(0)) return;
+      ensureWeeklyGoals(state);
+      const seedKey = weekKey + ':' + SNS_UPDATE_SEED;
+      if (state.weeklyGoalSeeded[seedKey]) return;
+      const goals = state.weeklyGoals[weekKey] || (state.weeklyGoals[weekKey] = []);
+      if (!goals.some(g => g.seed === SNS_UPDATE_SEED || g.text === SNS_UPDATE_TEXT)) {
+        const goal = {
+          id: uid(),
+          text: SNS_UPDATE_TEXT,
+          done: false,
+          seed: SNS_UPDATE_SEED,
+          steps: SNS_UPDATE_STEPS.map(text => ({ id: uid(), text, done: false })),
+        };
+        const pdcaIdx = goals.findIndex(g => g.seed === PDCA_REVIEW_SEED || g.text === PDCA_REVIEW_TEXT);
+        if (pdcaIdx >= 0) goals.splice(pdcaIdx + 1, 0, goal);
+        else goals.unshift(goal);
+      }
+      state.weeklyGoalSeeded[seedKey] = true;
+      persistStateQuiet();
+    }
+
     function getMondayDate(base) {
       const d = new Date(base.getFullYear(), base.getMonth(), base.getDate());
       const day = d.getDay();
@@ -8785,6 +8812,7 @@ ${MAIL_FOOTER}`,
       ensureWeek2MedicalBriefingGoal(weekKey);
       ensureWeek2ListContactGoal(weekKey);
       ensureWeeklyPdcaGoal(weekKey);
+      ensureWeeklySnsGoal(weekKey);
       return state.weeklyGoals[weekKey];
     }
 
