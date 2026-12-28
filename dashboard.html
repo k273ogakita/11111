@@ -2152,7 +2152,7 @@
     .milestone-panel .collapse-body { margin-top: 12px; }
     .milestone-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 0;
       border-top: 1px solid var(--border);
     }
@@ -2246,6 +2246,49 @@
     }
     .milestone-item.done span {
       text-decoration: line-through;
+      color: var(--muted);
+    }
+    .effortless-motto {
+      margin: 0 0 12px;
+      padding: 10px 12px;
+      background: var(--surface-2);
+      border-radius: 8px;
+      font-size: .92rem;
+      font-weight: 700;
+      letter-spacing: .02em;
+    }
+    .effortless-rules {
+      margin: 0 0 14px;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 4px;
+    }
+    .effortless-rules li {
+      font-size: .78rem;
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .startup-events {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .startup-events h3 {
+      margin: 0 0 8px;
+      font-size: .82rem;
+    }
+    .startup-events ul {
+      margin: 0;
+      padding-left: 1.1em;
+    }
+    .startup-events li {
+      font-size: .75rem;
+      line-height: 1.5;
+      color: var(--text);
+      margin-bottom: 3px;
+    }
+    .startup-events .muted {
       color: var(--muted);
     }
 
@@ -3656,7 +3699,7 @@
     <header>
       <div>
         <div class="logo">n<span>ARK</span></div>
-        <div class="logo-sub">Business Dashboard · v241</div>
+        <div class="logo-sub">Business Dashboard · v242</div>
         <div class="header-page-links">
           <a class="btn" href="list.html">リスト管理</a>
           <a class="btn" href="funnel.html">営業ファネル</a>
@@ -4990,34 +5033,86 @@ nark.visual.media@gmail.com
     const BIZ_TODO_CATEGORIES = ['営業', '集客', '経理', '技術', '運営', 'その他'];
 
     const MILESTONE_PLAN = {
-      period: '2026年10月〜12月',
+      period: '2027年1月〜4月',
       months: [
         {
-          id: '2026-10',
-          label: '10月',
-          subtitle: '',
+          id: '2027-01',
+          label: '1月',
+          subtitle: '人脈作りの材料を揃える',
           items: [
-            { id: 'm10', text: "W's Linkとしての営業開始" },
+            { id: 'm2701-mentor', text: 'なかしーさんに、ブランディングをパートナー経由で売る案を相談する' },
+            { id: 'm2701-permission', text: '見せていい実績の掲載許可を取る' },
+            { id: 'm2701-agencies', text: '代理店リストを20件作る' },
+            { id: 'm2701-advisors', text: '医療系の開業支援税理士・コンサルを5件調べる' },
+            { id: 'm2701-events', text: '4月までの創業支援・交流会リストを確認する' },
+            { id: 'm2701-pitch', text: '代理店向けの一言と、単価の仮置きを作る' },
+            { id: 'm2701-venue', text: '創業の場に1回行く' },
           ],
         },
         {
-          id: '2026-11',
-          label: '11月',
-          subtitle: '',
+          id: '2027-02',
+          label: '2月',
+          subtitle: '代理店やコンサルへの連絡と、交流会',
           items: [
-            { id: 'm11', text: 'nARKとしての改善策で営業開始' },
+            { id: 'm2702-contact', text: '代理店か紹介元へ、月2件以上4件以下で連絡する' },
+            { id: 'm2702-meet', text: '開業支援の税理士かコンサルに、1件以上4件以下で会う' },
+            { id: 'm2702-venue', text: '創業の場に1回行く' },
           ],
         },
         {
-          id: '2026-12',
-          label: '12月',
-          subtitle: '',
+          id: '2027-03',
+          label: '3月',
+          subtitle: '代理店やコンサルへの連絡と、交流会',
           items: [
-            { id: 'm12', text: '終活動画のサービスリリース材料の大まかな完成' },
+            { id: 'm2703-contact', text: '代理店か紹介元へ、月2件以上4件以下で連絡する' },
+            { id: 'm2703-meet', text: '開業支援の税理士かコンサルに、1件以上4件以下で会う' },
+            { id: 'm2703-venue', text: '創業の場に1回行く' },
+          ],
+        },
+        {
+          id: '2027-04',
+          label: '4月',
+          subtitle: '4ヶ月を見て、続けるか決める',
+          items: [
+            { id: 'm2704-venue', text: '創業の場に1回行く' },
+            { id: 'm2704-review', text: '紹介・代理店・創業の場の結果を見て、続けるか決める' },
+            { id: 'm2704-academy', text: 'グロースハックアカデミーを続けるか決める' },
           ],
         },
       ],
     };
+
+    const EFFORTLESS_RULES = [
+      '人と会う：週2以上、週3以下',
+      '代理店か紹介元へ連絡：月2以上、月4以下',
+      '開業支援の税理士かコンサルに会う：2月と3月は、月1以上、月4以下',
+      '創業の場に行く：月1回',
+    ];
+
+    const STARTUP_EVENTS = [
+      { when: '金曜 1/8 16:00', what: 'Kumamoto Startup Business School 第1回', where: 'XOSS POINT.' },
+      { when: '金曜 1/8', what: '商工会連合会 創業スクール 申込締切', where: '熊本県商工会館' },
+      { when: '日曜 1/10 13:30', what: '創業Sundayスクール 1日目', where: 'XOSS POINT.' },
+      { when: '木曜 1/14 16:00', what: '商工会連合会 創業スクール ※木曜は看護師', where: '熊本県商工会館' },
+      { when: '金曜 1/15 16:00', what: 'ブランディング講座（I-OPEN塾）', where: 'XOSS POINT.' },
+      { when: '日曜 1/17 13:30', what: '創業Sundayスクール 2日目', where: 'XOSS POINT.' },
+      { when: '火曜 1/19 16:00', what: '商工会連合会 創業スクール', where: '熊本県商工会館' },
+      { when: '金曜 1/22 16:00', what: 'Kumamoto Startup Business School 第2回', where: 'XOSS POINT.' },
+      { when: '土曜 1/23・日曜 1/24 9:30', what: '創業支援スクール BluePrint', where: '森都心プラザ' },
+      { when: '日曜 1/24 13:30', what: '創業Sundayスクール 3日目', where: 'XOSS POINT.' },
+      { when: '火曜 1/26 16:00', what: '商工会連合会 創業スクール', where: '熊本県商工会館' },
+      { when: '水曜 1/27 15:45', what: 'Popup Gathering Kumamoto #6', where: 'XOSS POINT.' },
+      { when: '木曜 1/28 14:00', what: '開業から申告まで（創業セミナー）※木曜は看護師', where: 'XOSS POINT.' },
+      { when: '金曜 1/29 15:00', what: '医療・介護DXの交流会', where: 'XOSS POINT.' },
+      { when: '日曜 1/31 13:30', what: '創業Sundayスクール 4日目', where: 'XOSS POINT.' },
+      { when: '火曜 2/2 16:00', what: '商工会連合会 創業スクール', where: '熊本県商工会館' },
+      { when: '金曜 2/5 16:00', what: 'Kumamoto Startup Business School 第3回', where: 'XOSS POINT.' },
+      { when: '日曜 2/7 13:30', what: '創業Sundayスクール 最終日', where: 'XOSS POINT.' },
+      { when: '金曜 2/12 16:00', what: 'Kumamoto Startup Business School 第4回', where: 'XOSS POINT.' },
+      { when: '火曜 2/16 16:00', what: '商工会連合会 創業スクール', where: '熊本県商工会館' },
+      { when: '土曜 4/17・日曜 4/18', what: '創業支援スクール BluePrint', where: '森都心プラザ' },
+      { when: '随時', what: '商工会議所の創業相談、よろず支援拠点、公庫の創業相談', where: '予約制' },
+    ];
 
     const STRENGTH_CARDS = [
       {
@@ -9425,7 +9520,7 @@ ${MAIL_FOOTER}`,
       el.innerHTML = `
         <div class="milestone-header collapsible-header" onclick="toggleMilestones()" title="クリックで開閉">
           <div>
-            <div class="milestone-heading">3ヶ月マイルストーン<span class="collapse-chevron">${milestonesExpanded ? '▾' : '▸'}</span></div>
+            <div class="milestone-heading">4ヶ月マイルストーン<span class="collapse-chevron">${milestonesExpanded ? '▾' : '▸'}</span></div>
             <div class="milestone-period">${MILESTONE_PLAN.period} · 詳細の到達は「1週間の目標」へ落とし込む</div>
             ${milestonesExpanded ? '' : `<div class="collapse-summary">${esc(summary)}</div>`}
           </div>
@@ -9436,6 +9531,10 @@ ${MAIL_FOOTER}`,
           </div>
         </div>
         <div class="collapse-body${milestonesExpanded ? ' open' : ''}" id="milestoneCollapse">
+          <p class="effortless-motto">ゆっくりはスムーズで、スムーズは早い</p>
+          <ul class="effortless-rules">
+            ${EFFORTLESS_RULES.map(rule => `<li>${esc(rule)}</li>`).join('')}
+          </ul>
           <div class="milestone-grid">
             ${MILESTONE_PLAN.months.map(month => {
               const monthDone = month.items.filter(i => isMilestoneDone(i.id)).length;
@@ -9447,6 +9546,7 @@ ${MAIL_FOOTER}`,
                   <div class="milestone-month-head">
                     <span class="milestone-month-label">${month.label}${isCurrent ? '（今月）' : ''}</span>
                     <span class="milestone-month-count">${monthDone}/${monthTotal}</span>
+                    ${month.subtitle ? `<div class="milestone-month-sub">${esc(month.subtitle)}</div>` : ''}
                   </div>
                   <div class="milestone-list">
                     ${month.items.map(item => {
@@ -9460,6 +9560,13 @@ ${MAIL_FOOTER}`,
                   </div>
                 </div>`;
             }).join('')}
+          </div>
+          <div class="startup-events">
+            <h3>4月までの創業・交流会</h3>
+            <ul>
+              ${STARTUP_EVENTS.map(ev => `<li><strong>${esc(ev.when)}</strong> ${esc(ev.what)} <span class="muted">／ ${esc(ev.where)}</span></li>`).join('')}
+            </ul>
+            <p class="muted" style="margin:8px 0 0;font-size:.72rem">3月の公開日程は、1月にリストを見直すときに足す。</p>
           </div>
         </div>
       `;
