@@ -2152,7 +2152,7 @@
     .milestone-panel .collapse-body { margin-top: 12px; }
     .milestone-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 0;
       border-top: 1px solid var(--border);
     }
@@ -3676,10 +3676,10 @@
       .finance-breakdown-5 { grid-template-columns: repeat(2, 1fr); }
       .finance-breakdown-3 { grid-template-columns: repeat(2, 1fr); }
       .finance-breakdown-4 { grid-template-columns: repeat(2, 1fr); }
-      .milestone-grid { grid-template-columns: 1fr; }
-      .milestone-month { border-right: none; border-bottom: 1px solid var(--border); }
-      .milestone-month:last-child { border-bottom: none; }
-      .milestone-month.current { background: var(--red-glow); box-shadow: inset 0 3px 0 var(--red); border-right: none; }
+      .milestone-month { padding: 10px 6px 8px; }
+      .milestone-month-head { flex-direction: column; align-items: flex-start; gap: 2px; }
+      .milestone-month-label { font-size: .78rem; }
+      .milestone-item span { font-size: .74rem; }
       .weekly-goals-panel { padding: 12px 10px 14px; }
       .wg-week { padding: 10px 6px 8px; }
       .wg-week-head { flex-direction: column; align-items: flex-start; gap: 2px; }
@@ -3731,7 +3731,7 @@
     <header>
       <div>
         <div class="logo">n<span>ARK</span></div>
-        <div class="logo-sub">Business Dashboard · v244</div>
+        <div class="logo-sub">Business Dashboard · v245</div>
         <div class="header-page-links">
           <a class="btn" href="list.html">リスト管理</a>
           <a class="btn" href="funnel.html">営業ファネル</a>
