@@ -2168,7 +2168,7 @@
     }
     .milestone-month:last-child { border-right: none; }
     .milestone-month.current {
-      background: transparent;
+      background: var(--red-glow);
       border-right: 1px solid var(--border);
       box-shadow: inset 3px 0 0 var(--red);
       padding: 12px 14px 10px;
@@ -2212,8 +2212,9 @@
       white-space: nowrap;
     }
     .milestone-month.current .milestone-month-count {
-      color: var(--muted);
+      color: var(--red-dim);
       font-size: .72rem;
+      font-weight: 700;
     }
     .milestone-month-bar { display: none; }
     .milestone-list { display: flex; flex-direction: column; gap: 4px; }
@@ -3678,7 +3679,7 @@
       .milestone-grid { grid-template-columns: 1fr; }
       .milestone-month { border-right: none; border-bottom: 1px solid var(--border); }
       .milestone-month:last-child { border-bottom: none; }
-      .milestone-month.current { box-shadow: inset 0 3px 0 var(--red); border-right: none; }
+      .milestone-month.current { background: var(--red-glow); box-shadow: inset 0 3px 0 var(--red); border-right: none; }
       .weekly-goals-panel { padding: 12px 10px 14px; }
       .wg-week { padding: 10px 6px 8px; }
       .wg-week-head { flex-direction: column; align-items: flex-start; gap: 2px; }
@@ -3730,7 +3731,7 @@
     <header>
       <div>
         <div class="logo">n<span>ARK</span></div>
-        <div class="logo-sub">Business Dashboard · v243</div>
+        <div class="logo-sub">Business Dashboard · v244</div>
         <div class="header-page-links">
           <a class="btn" href="list.html">リスト管理</a>
           <a class="btn" href="funnel.html">営業ファネル</a>
@@ -5730,9 +5731,17 @@ nark.visual.media@gmail.com
       return { total, done, pct: total ? Math.round((done / total) * 100) : 0 };
     }
 
-    function getCurrentMilestoneMonthId() {
+    function getCalendarMonthId() {
       const t = new Date();
       return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function getCurrentMilestoneMonthId() {
+      const id = getCalendarMonthId();
+      const ids = MILESTONE_PLAN.months.map(month => month.id);
+      if (ids.includes(id)) return id;
+      if (ids.length && id < ids[0]) return ids[0];
+      return id;
     }
 
     function toggleMilestone(id) {
@@ -9578,6 +9587,7 @@ ${MAIL_FOOTER}`,
       if (!el) return;
       const ms = getMilestoneStats();
       const currentMonthId = getCurrentMilestoneMonthId();
+      const calendarMonthId = getCalendarMonthId();
       const allDone = ms.total > 0 && ms.done === ms.total;
       const summary = allDone
         ? `${ms.done}/${ms.total} · 達成済み`
@@ -9610,7 +9620,7 @@ ${MAIL_FOOTER}`,
               return `
                 <div class="milestone-month${isCurrent ? ' current' : ''}${monthAllDone ? ' done-all' : ''}">
                   <div class="milestone-month-head">
-                    <span class="milestone-month-label">${month.label}${isCurrent ? '（今月）' : ''}</span>
+                    <span class="milestone-month-label">${month.label}${isCurrent ? (month.id === calendarMonthId ? '（今月）' : '（これから）') : ''}</span>
                     <span class="milestone-month-count">${monthDone}/${monthTotal}</span>
                     ${month.subtitle ? `<div class="milestone-month-sub">${esc(month.subtitle)}</div>` : ''}
                   </div>
