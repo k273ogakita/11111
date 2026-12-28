@@ -2274,19 +2274,50 @@
       padding-top: 12px;
       border-top: 1px solid var(--border);
     }
+    .startup-events-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+      user-select: none;
+    }
     .startup-events h3 {
-      margin: 0 0 8px;
+      margin: 0;
       font-size: .82rem;
     }
+    .startup-events-count {
+      font-size: .72rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
     .startup-events ul {
-      margin: 0;
-      padding-left: 1.1em;
+      margin: 8px 0 0;
+      padding: 0;
+      list-style: none;
     }
     .startup-events li {
       font-size: .75rem;
       line-height: 1.5;
       color: var(--text);
       margin-bottom: 3px;
+    }
+    .startup-event-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 3px 0;
+      cursor: pointer;
+    }
+    .startup-event-item input[type="checkbox"] {
+      margin-top: 2px;
+      accent-color: #2a8a5e;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .startup-event-item.done span {
+      text-decoration: line-through;
+      color: var(--muted);
     }
     .startup-events .muted {
       color: var(--muted);
@@ -3699,7 +3730,7 @@
     <header>
       <div>
         <div class="logo">n<span>ARK</span></div>
-        <div class="logo-sub">Business Dashboard · v242</div>
+        <div class="logo-sub">Business Dashboard · v243</div>
         <div class="header-page-links">
           <a class="btn" href="list.html">リスト管理</a>
           <a class="btn" href="funnel.html">営業ファネル</a>
@@ -5090,28 +5121,28 @@ nark.visual.media@gmail.com
     ];
 
     const STARTUP_EVENTS = [
-      { when: '金曜 1/8 16:00', what: 'Kumamoto Startup Business School 第1回', where: 'XOSS POINT.' },
-      { when: '金曜 1/8', what: '商工会連合会 創業スクール 申込締切', where: '熊本県商工会館' },
-      { when: '日曜 1/10 13:30', what: '創業Sundayスクール 1日目', where: 'XOSS POINT.' },
-      { when: '木曜 1/14 16:00', what: '商工会連合会 創業スクール ※木曜は看護師', where: '熊本県商工会館' },
-      { when: '金曜 1/15 16:00', what: 'ブランディング講座（I-OPEN塾）', where: 'XOSS POINT.' },
-      { when: '日曜 1/17 13:30', what: '創業Sundayスクール 2日目', where: 'XOSS POINT.' },
-      { when: '火曜 1/19 16:00', what: '商工会連合会 創業スクール', where: '熊本県商工会館' },
-      { when: '金曜 1/22 16:00', what: 'Kumamoto Startup Business School 第2回', where: 'XOSS POINT.' },
-      { when: '土曜 1/23・日曜 1/24 9:30', what: '創業支援スクール BluePrint', where: '森都心プラザ' },
-      { when: '日曜 1/24 13:30', what: '創業Sundayスクール 3日目', where: 'XOSS POINT.' },
-      { when: '火曜 1/26 16:00', what: '商工会連合会 創業スクール', where: '熊本県商工会館' },
-      { when: '水曜 1/27 15:45', what: 'Popup Gathering Kumamoto #6', where: 'XOSS POINT.' },
-      { when: '木曜 1/28 14:00', what: '開業から申告まで（創業セミナー）※木曜は看護師', where: 'XOSS POINT.' },
-      { when: '金曜 1/29 15:00', what: '医療・介護DXの交流会', where: 'XOSS POINT.' },
-      { when: '日曜 1/31 13:30', what: '創業Sundayスクール 4日目', where: 'XOSS POINT.' },
-      { when: '火曜 2/2 16:00', what: '商工会連合会 創業スクール', where: '熊本県商工会館' },
-      { when: '金曜 2/5 16:00', what: 'Kumamoto Startup Business School 第3回', where: 'XOSS POINT.' },
-      { when: '日曜 2/7 13:30', what: '創業Sundayスクール 最終日', where: 'XOSS POINT.' },
-      { when: '金曜 2/12 16:00', what: 'Kumamoto Startup Business School 第4回', where: 'XOSS POINT.' },
-      { when: '火曜 2/16 16:00', what: '商工会連合会 創業スクール', where: '熊本県商工会館' },
-      { when: '土曜 4/17・日曜 4/18', what: '創業支援スクール BluePrint', where: '森都心プラザ' },
-      { when: '随時', what: '商工会議所の創業相談、よろず支援拠点、公庫の創業相談', where: '予約制' },
+      { id: 'ev-20270108-sbs1', end: '2027-01-08', when: '金曜 1/8 16:00', what: 'Kumamoto Startup Business School 第1回', where: 'XOSS POINT.' },
+      { id: 'ev-20270108-shoko-deadline', end: '2027-01-08', when: '金曜 1/8', what: '商工会連合会 創業スクール 申込締切', where: '熊本県商工会館' },
+      { id: 'ev-20270110-sunday1', end: '2027-01-10', when: '日曜 1/10 13:30', what: '創業Sundayスクール 1日目', where: 'XOSS POINT.' },
+      { id: 'ev-20270114-shoko', end: '2027-01-14', when: '木曜 1/14 16:00', what: '商工会連合会 創業スクール ※木曜は看護師', where: '熊本県商工会館' },
+      { id: 'ev-20270115-iopen', end: '2027-01-15', when: '金曜 1/15 16:00', what: 'ブランディング講座（I-OPEN塾）', where: 'XOSS POINT.' },
+      { id: 'ev-20270117-sunday2', end: '2027-01-17', when: '日曜 1/17 13:30', what: '創業Sundayスクール 2日目', where: 'XOSS POINT.' },
+      { id: 'ev-20270119-shoko', end: '2027-01-19', when: '火曜 1/19 16:00', what: '商工会連合会 創業スクール', where: '熊本県商工会館' },
+      { id: 'ev-20270122-sbs2', end: '2027-01-22', when: '金曜 1/22 16:00', what: 'Kumamoto Startup Business School 第2回', where: 'XOSS POINT.' },
+      { id: 'ev-20270124-blueprint', end: '2027-01-24', when: '土曜 1/23・日曜 1/24 9:30', what: '創業支援スクール BluePrint', where: '森都心プラザ' },
+      { id: 'ev-20270124-sunday3', end: '2027-01-24', when: '日曜 1/24 13:30', what: '創業Sundayスクール 3日目', where: 'XOSS POINT.' },
+      { id: 'ev-20270126-shoko', end: '2027-01-26', when: '火曜 1/26 16:00', what: '商工会連合会 創業スクール', where: '熊本県商工会館' },
+      { id: 'ev-20270127-popup', end: '2027-01-27', when: '水曜 1/27 15:45', what: 'Popup Gathering Kumamoto #6', where: 'XOSS POINT.' },
+      { id: 'ev-20270128-tax', end: '2027-01-28', when: '木曜 1/28 14:00', what: '開業から申告まで（創業セミナー）※木曜は看護師', where: 'XOSS POINT.' },
+      { id: 'ev-20270129-dx', end: '2027-01-29', when: '金曜 1/29 15:00', what: '医療・介護DXの交流会', where: 'XOSS POINT.' },
+      { id: 'ev-20270131-sunday4', end: '2027-01-31', when: '日曜 1/31 13:30', what: '創業Sundayスクール 4日目', where: 'XOSS POINT.' },
+      { id: 'ev-20270202-shoko', end: '2027-02-02', when: '火曜 2/2 16:00', what: '商工会連合会 創業スクール', where: '熊本県商工会館' },
+      { id: 'ev-20270205-sbs3', end: '2027-02-05', when: '金曜 2/5 16:00', what: 'Kumamoto Startup Business School 第3回', where: 'XOSS POINT.' },
+      { id: 'ev-20270207-sunday5', end: '2027-02-07', when: '日曜 2/7 13:30', what: '創業Sundayスクール 最終日', where: 'XOSS POINT.' },
+      { id: 'ev-20270212-sbs4', end: '2027-02-12', when: '金曜 2/12 16:00', what: 'Kumamoto Startup Business School 第4回', where: 'XOSS POINT.' },
+      { id: 'ev-20270216-shoko', end: '2027-02-16', when: '火曜 2/16 16:00', what: '商工会連合会 創業スクール', where: '熊本県商工会館' },
+      { id: 'ev-20270418-blueprint', end: '2027-04-18', when: '土曜 4/17・日曜 4/18', what: '創業支援スクール BluePrint', where: '森都心プラザ' },
+      { id: 'ev-anytime-consult', end: '', when: '随時', what: '商工会議所の創業相談、よろず支援拠点、公庫の創業相談', where: '予約制' },
     ];
 
     const STRENGTH_CARDS = [
@@ -5463,6 +5494,7 @@ nark.visual.media@gmail.com
     let opsExpanded = false;
     let compassDetailsExpanded = false;
     let milestonesExpanded = true; // 常時開いておく
+    let startupEventsExpanded = false; // 創業・交流会は普段は折りたたみ
     let snsIdeasExpanded = false; // 普段は折りたたみ
     let monthlyGoalsExpanded = true; // 月間目標は開いておく
     let compassStrengthsExpanded = false; // 互換のため残置（詳細は一括折りたたみへ統合）
@@ -5497,6 +5529,7 @@ nark.visual.media@gmail.com
 
         snsIdeas: defaultSnsIdeas(),
         milestoneDone: {},
+        startupEventDone: {},
         vision: emptyVision(),
         reviews: {},
         reviewTextSaved: {},
@@ -5645,8 +5678,41 @@ nark.visual.media@gmail.com
       if (!data.milestoneDone || typeof data.milestoneDone !== 'object') {
         data.milestoneDone = {};
       }
+      if (!data.startupEventDone || typeof data.startupEventDone !== 'object') {
+        data.startupEventDone = {};
+      }
       return data;
     }
+
+    function todayDateStr() {
+      const t = new Date();
+      return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+    }
+
+    function isStartupEventPast(ev) {
+      return !!(ev.end && ev.end < todayDateStr());
+    }
+
+    function isStartupEventDone(id) {
+      return !!(state.startupEventDone && state.startupEventDone[id]);
+    }
+
+    function visibleStartupEvents() {
+      return STARTUP_EVENTS.filter(ev => !isStartupEventPast(ev));
+    }
+
+    function toggleStartupEvents() {
+      startupEventsExpanded = !startupEventsExpanded;
+      renderMilestones();
+    }
+    window.toggleStartupEvents = toggleStartupEvents;
+
+    function toggleStartupEvent(id) {
+      if (!state.startupEventDone) state.startupEventDone = {};
+      state.startupEventDone[id] = !state.startupEventDone[id];
+      saveState();
+    }
+    window.toggleStartupEvent = toggleStartupEvent;
 
     function isMilestoneDone(id) {
       return !!(state.milestoneDone && state.milestoneDone[id]);
@@ -9562,11 +9628,24 @@ ${MAIL_FOOTER}`,
             }).join('')}
           </div>
           <div class="startup-events">
-            <h3>4月までの創業・交流会</h3>
-            <ul>
-              ${STARTUP_EVENTS.map(ev => `<li><strong>${esc(ev.when)}</strong> ${esc(ev.what)} <span class="muted">／ ${esc(ev.where)}</span></li>`).join('')}
-            </ul>
-            <p class="muted" style="margin:8px 0 0;font-size:.72rem">3月の公開日程は、1月にリストを見直すときに足す。</p>
+            <div class="startup-events-head" onclick="event.stopPropagation(); toggleStartupEvents()" title="クリックで開閉">
+              <h3>4月までの創業・交流会<span class="collapse-chevron">${startupEventsExpanded ? '▾' : '▸'}</span></h3>
+              <span class="startup-events-count">${visibleStartupEvents().filter(ev => isStartupEventDone(ev.id)).length}/${visibleStartupEvents().length}</span>
+            </div>
+            <div class="collapse-body${startupEventsExpanded ? ' open' : ''}" id="startupEventsCollapse">
+              <ul>
+                ${visibleStartupEvents().map(ev => {
+                  const done = isStartupEventDone(ev.id);
+                  return `<li>
+                    <label class="startup-event-item${done ? ' done' : ''}" onclick="event.stopPropagation()">
+                      <input type="checkbox"${done ? ' checked' : ''} onchange="toggleStartupEvent('${ev.id}')">
+                      <span><strong>${esc(ev.when)}</strong> ${esc(ev.what)} <span class="muted">／ ${esc(ev.where)}</span></span>
+                    </label>
+                  </li>`;
+                }).join('') || '<li class="muted">残りの予定はありません</li>'}
+              </ul>
+              <p class="muted" style="margin:8px 0 0;font-size:.72rem">日付が過ぎた予定は消える。3月の公開日程は、1月にリストを見直すときに足す。</p>
+            </div>
           </div>
         </div>
       `;
